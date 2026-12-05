@@ -104,7 +104,7 @@ Behavioral rules. Visual specs live in `DESIGN.md.Components`.
 | Check-in flow | Patient Check-in | One question per screen, "Question 2 of 5", large answer buttons, Back at every step, Review screen before Send. Medicines answer: Yes, Partly, No. Score answers 1 to 5 with word anchors ("Poor" to "Very good"). Free text up to 1,000 characters with a counter. |
 | Review Queue | Doctor | List sorted Flagged first, then time. A Flagged row states the rule in words ("Medicines: No"). The review pane shows answers, the patient's recent notes and medicines, and actions: Add note (Shared or Staff-only), Change medicine, Mark reviewed. |
 | Alert and notification inbox | Today, Home | Newest first. Unread are marked "New" in text. Read state is stored. |
-| Time display | Everywhere | "Thu 12 Nov, 14:35 CET (Pune 19:05)": the bracketed city and zone come from Clinic Settings and show when the viewer's zone differs. Flight arrival times show in the arrival airport's local time. |
+| Time display | Everywhere | Shown in the viewer's zone (a patient's stored zone; Staff's browser zone) as "Thu 12 Nov, 14:35 CET (Pune 19:05)": the bracketed city and zone come from Clinic Settings and show when the zones differ. A flight arrival time is entered as the local time at the arrival airport. |
 | Demo ribbon | Every screen | Fixed at top. Not interactive. |
 
 ## State Patterns

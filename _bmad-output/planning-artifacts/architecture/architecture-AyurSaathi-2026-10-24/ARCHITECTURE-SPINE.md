@@ -76,7 +76,7 @@ flowchart TD
 
 - **Binds:** FR-2, FR-19, FR-46, FR-8
 - **Prevents:** the service key leaking into request code, or each module inventing its own use of it
-- **Rule:** the service-role key is read only in `lib/privileged`, server-only, and only for (a) creating and inviting auth users, (b) user administration by Admin, (c) sending notifications from the sender route. It is set only in the Production scope of the deployment, never in a `NEXT_PUBLIC_` variable, never in the browser. Each privileged function takes `clinic_id` from the caller's verified token, never from input, and checks the caller's role first. The sender route accepts only signed calls from the database scheduler.
+- **Rule:** the service-role key is read only in `lib/privileged`, server-only, and only for (a) creating and inviting auth users, (b) user administration by Admin, (c) sending notifications from the sender route, (d) creating and sending sign-in links and codes and redeeming invites, (e) removing abandoned uploads in the hourly clean-up. It is set only in the Production scope of the deployment, never in a `NEXT_PUBLIC_` variable, never in the browser. Each privileged function takes `clinic_id` from the caller's verified token, never from input, and checks the caller's role first. The sender route accepts only signed calls from the database scheduler.
 
 ### AD-5 — Writes go through server actions with one result shape
 
@@ -117,7 +117,7 @@ flowchart TD
 - **Binds:** FR-5, FR-18, FR-22, FR-28, FR-31, FR-32, FR-33
 - **Prevents:** per-feature ways of hiding rows; views that skip row-level security
 - **Rule:**
-  - Notes, Assessments and Documents carry `visibility` of `shared` or `staff_only`, and Patients read only `shared`.
+  - Notes, Assessments and Documents carry `visibility` of `shared` or `staff_only`, and Patients read only `shared`. A document a patient uploads is always `shared` and its visibility cannot be changed, so `staff_only` always means hidden from the patient. Earlier versions of notes and assessments live in staff-only history tables.
   - Day Plans are visible to Patients only when `status = 'published'`. Medicines, Pickup, Accommodation, flights and Check-ins are visible to the Patient of that Episode only.
   - Staff capabilities follow one checked-in matrix, `supabase/capability-matrix.json`, which both policies and the pgTAP tests read. Where the matrix says Coordinator reads Shared Notes only, that is what the test asserts.
   - Every view is created `security_invoker = true`, lives outside exposed schemas unless needed, has `anon` grants revoked, and is covered by the isolation tests.
@@ -127,7 +127,7 @@ flowchart TD
 
 - **Binds:** FR-25, FR-36, FR-41, FR-47
 - **Prevents:** time zone errors in flights and Check-in prompts; ambiguous "today"
-- **Rule:** all instants are `timestamptz` in UTC. The Patient's IANA time zone is stored on the Patient. A Check-in's `local_date` is the date in the Patient's zone at `scheduled_for`. Display converts at the edge.
+- **Rule:** all instants are `timestamptz` in UTC. The Patient's IANA time zone is stored on the Patient. A Check-in's `local_date` is the date in the Patient's zone at `scheduled_for`. Display converts at the edge. Daily check-ins (Arrival and Care) use the clinic's zone, where the patient is staying, for their window and `local_date`; follow-up check-ins (Continuity) use the patient's own zone read when each is due. Display is in the viewer's zone (a patient's stored zone; Staff's browser zone) with the clinic's city time in brackets; a flight arrival is entered as the airport's local time.
 
 ### AD-10 — Notifications are an outbox written by one function
 

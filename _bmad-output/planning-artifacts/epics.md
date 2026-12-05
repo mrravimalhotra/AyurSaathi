@@ -1,5 +1,5 @@
 ---
-status: draft
+status: final
 stepsCompleted: ['step-01-validate-prerequisites', 'step-02-design-epics', 'step-03-create-stories', 'step-04-final-validation']
 inputDocuments:
   - _bmad-output/planning-artifacts/prds/prd-AyurSaathi-2026-10-22/prd.md
@@ -109,7 +109,7 @@ AR25: Mail. Local Mailpit for development; a sandbox SMTP for the hosted prototy
 
 ### UX Design Requirements
 
-AR26: Definition of done for every story. Policies and pgTAP isolation tests ship in the same change as any new table, view, function or bucket (AR16, AR18); the demo seed is extended with invented rows so the journey can be walked (FR-48); every UI string lives in `messages/en.json` (NFR3); status is never colour alone and focus, targets and 200% zoom meet the accessibility floor (NFR8, UX-DR23); no health data is logged (NFR5); the typed Result and idempotency rules of AR7 are followed; every patient route passes the automated accessibility check; events are raised only by triggers and named SQL functions; patients write only through named SQL functions, never directly to a table.
+AR26: Definition of done for every story. Policies and pgTAP isolation tests ship in the same change as any new table, view, function or bucket (AR16, AR18); the demo seed is extended with invented rows so the journey can be walked (FR-48); every UI string lives in `messages/en.json` (NFR3); status is never colour alone and focus, targets and 200% zoom meet the accessibility floor (NFR8, UX-DR23); no health data is logged (NFR5); the typed Result and idempotency rules of AR7 are followed; every patient route passes the automated accessibility check; events are raised only by triggers and named SQL functions; patients write only through named SQL functions, never directly to a table. Three functions from Epic 2 are extended by every story they concern: `episode_closing_cleanup` (what closing a visit or leaving a phase withdraws), `patient_has_records` (what blocks removal) and `patient_removal_cleanup` (what removal switches off).
 
 UX-DR1: Design tokens. Implement the DESIGN.md colour tokens for light and dark themes (surface, ink, primary, highlight, status, phase) as theme variables; theme follows the system setting with a user override.
 UX-DR2: Typography. Self-host Atkinson Hyperlegible Next (UI and body) and Source Serif 4 (display and title). Patient body 18px/28px, staff body 16px/24px; labels wrap and never truncate; usable at 200% text zoom.
@@ -130,7 +130,7 @@ UX-DR16: Day Plan builder. Date strip, "Copy yesterday", items grouped Morning, 
 UX-DR17: Medicine row. Name, dose, schedule and a "Taken" toggle that reads "Taken at 08:10"; patient can undo within 10 minutes.
 UX-DR18: Check-in flow. One question per screen with "Question N of 5", large answer buttons, Back at every step, a review screen before Send; score anchors in words; free text with a 1,000-character counter.
 UX-DR19: Review Queue UI. Flagged first with the rule in words and a "Sample rule" badge; review pane with answers, recent notes and medicines; Add note (Shared or Staff-only), Change medicine, Mark reviewed.
-UX-DR20: Time display. "Thu 12 Nov, 14:35 CET (Pune 19:05)", where the bracketed city label and zone come from Clinic Settings, shown when the viewer's zone differs from the clinic's. Arrival times are shown in the arrival airport's local time.
+UX-DR20: Time display. Instants are shown in the viewer's zone (a patient's stored zone; Staff's browser zone), with the clinic's city time in brackets when the zones differ, for example "Thu 12 Nov, 14:35 CET (Pune 19:05)"; the city label and clinic zone come from Clinic Settings. A flight's arrival time is entered as the local time at the arrival airport.
 UX-DR21: State patterns. Loading skeletons with the word "Loading"; empty states with next action; field and action errors that keep input; forbidden; offline banner; session-expired return; link-or-code problem message and resend cooldown; check-in done and not-due states.
 UX-DR22: Safety copy. Clinic phone and "in an emergency call your local emergency number" on Check-in, Plan footer and the "I need help" screen; check-in confirmation "Received. Your doctor reviews check-ins each day."; flagged status is never shown to the patient; sample flag rules labelled.
 UX-DR23: Accessibility floor. 3px focus ring with 2px offset on every focusable element; live-region announcements for status changes; 48px minimum and 8px spacing of targets; 320px width and 200% text without horizontal scroll; focus to first error; journey bar read as "Step 4 of 6, Arrival, now".
@@ -291,7 +291,7 @@ So that later stories cannot ship an unsafe table or leak health data by acciden
 
 **Given** the write-path rule
 **When** lint runs
-**Then** it fails if any file other than `modules/*/actions.ts`, `lib/privileged/*` and SQL migrations calls `.insert`, `.update`, `.upsert`, `.delete` or `.rpc` on the database client (AR7, AR22)
+**Then** it fails if any file other than `modules/*/actions.ts`, `lib/privileged/*` and SQL migrations calls `.insert`, `.update`, `.upsert` or `.delete`, or calls `.rpc` on a function that is not in the read-only allowlist each module exports from `modules/*/queries.ts` (AR7, AR22)
 **And** an import-boundary rule fails the build when a module imports another module's internals instead of its exported functions (AR8)
 
 **Given** the logging rule
@@ -313,7 +313,7 @@ So that isolation is proven for every table as it is added, not assumed.
 **Given** the database tests (`supabase test db` with pgTAP)
 **When** a test author needs to act as a user
 **Then** helper functions set the token claims (`app_role`, `clinic_id`, patient) directly in the test session for an anonymous user, Patient A, Patient B, Staff of Clinic X, Staff of Clinic Y and a demoted user, so tests need no sign-in (FR-6)
-**And** the helpers are documented in `supabase/tests/README.md`
+**And** the fixtures create matching test accounts and profiles with distinct emails per clinic, and the helpers are documented in `supabase/tests/README.md`
 
 **Given** the coverage check
 **When** it runs in CI
@@ -325,10 +325,10 @@ So that isolation is proven for every table as it is added, not assumed.
 **Then** it holds the PRD role table (each data area against Patient, Coordinator, Doctor, Admin with none, read or write) and a generator produces pgTAP expectations from it (AR10)
 **And** CI fails when a policy's behaviour in the tests disagrees with the matrix, so policies, tests and the PRD cannot drift
 
-### Story 1.4: Design foundation, demo shell and accessibility checks
+### Story 1.4: Design tokens, components and the demo shell
 
 As a staff member or patient,
-I want every screen to carry the AyurSaathi look, the demo notice and an accessible baseline,
+I want every screen to carry the AyurSaathi look and the demo notice,
 So that the app is consistent, legible and cannot be mistaken for a real system.
 
 **Acceptance Criteria:**
@@ -350,6 +350,14 @@ So that the app is consistent, legible and cannot be mistaken for a real system.
 **When** the demo shell is viewed
 **Then** no horizontal scroll appears and no label is truncated (NFR8, UX-DR23)
 
+### Story 1.5: Safe error page, strings rule and automated accessibility checks
+
+As a staff member or patient,
+I want errors that never show my data, text that lives in one place, and screens checked for accessibility on every change,
+So that the app stays safe and usable as it grows.
+
+**Acceptance Criteria:**
+
 **Given** an unexpected error on any screen
 **When** it occurs
 **Then** the message reads "Something went wrong. Your information is safe. Try again. Reference: ABC123." with a reference ID, and no data, stack trace or field value is shown or logged (NFR5, UX-DR21)
@@ -360,9 +368,9 @@ So that the app is consistent, legible and cannot be mistaken for a real system.
 
 **Given** the Playwright suite
 **When** it runs in CI
-**Then** an automated accessibility check (axe-core) runs on every patient route that exists and fails CI on any serious or critical violation; each later story's routes are added to it (NFR8, UX-DR23)
+**Then** an automated accessibility check (axe-core) runs on every patient route that exists and fails CI on any serious or critical violation, and each later story adds its routes to it (NFR8, UX-DR23)
 
-### Story 1.5: Clinic record and settings store
+### Story 1.6: Clinic record and settings store
 
 As an Admin,
 I want my clinic's details, branding, terminology and clinical configuration stored as settings,
@@ -375,13 +383,17 @@ So that nothing specific to one clinic lives in code and each part can be edited
 **Then** `clinics` and `clinic_settings` tables exist, owned by the `settings` module, each with `clinic_id`, row-level security and policies that check the clinic before the role (AR3, AR4, AR8)
 **And** `clinic_settings` holds versioned sections validated by Zod on read and write: contact (clinic phone in international format, display city label, default time zone), branding, terminology (including the six phase names), daily check-in questions, follow-up check-in questions, flag rules, consent text versions and templates (AR9, BR-11)
 
+**Given** the flag-rule schema
+**When** it is defined
+**Then** a rule is a question key, an operator (equals, at most, at least), a value and a reason text, validated by Zod, so the editor and the evaluator share one shape (FR-38, AR9)
+
 **Given** the claim helper functions
 **When** this story is applied
-**Then** `app.user_role()`, `app.user_clinic()`, `app.user_patient_id()` and `app.is_staff()` exist as invoker functions that read only the token claims, and this story's policies use them (AR5, AR17)
+**Then** `app.user_role()`, `app.user_clinic()`, `app.user_patient_id()` and `app.is_staff()` read the token claims, and this story's policies use them (AR5, AR17)
 
 **Given** the seed
 **When** it runs
-**Then** one clinic, "Ayurvedgram (demo)", exists with an invented phone number, the city label "Pune", the zone Asia/Kolkata, default terminology, five sample daily questions, a sample follow-up set covering how the patient feels, medicines taken and diet issues, a sample flag-rule set labelled "Sample rules. Not clinical advice." and sample consent wording labelled "Sample wording. Not legal text." (FR-8, FR-16, FR-38 groundwork, FR-42 groundwork)
+**Then** one clinic, "Ayurvedgram (demo)", exists with an invented phone number, the city label "Pune", the zone Asia/Kolkata, default terminology, five sample daily questions, a sample follow-up set covering how the patient feels, medicines taken and diet issues, a sample flag-rule set labelled "Sample rules. Not clinical advice." and sample consent wording labelled "Sample wording. Not legal text." (FR-8, FR-16, FR-38, FR-42)
 
 **Given** the section policies from the capability matrix
 **When** each role writes each section
@@ -391,13 +403,9 @@ So that nothing specific to one clinic lives in code and each part can be edited
 **Given** two users save the same section at the same time
 **When** the second save arrives
 **Then** it carries the section version it was edited from and is refused with `conflict` if the version moved, and the second user keeps their input (AR7)
+**And** Staff of Clinic X cannot read or write Clinic Y's settings, proven by pgTAP, and application code reads settings only through `modules/settings` (FR-4, AR8)
 
-**Given** two clinic rows in the test database
-**When** Staff of Clinic X read `clinic_settings`
-**Then** they receive no rows of Clinic Y and cannot write them, proven by pgTAP (FR-4)
-**And** application code reads settings only through `modules/settings` (AR8)
-
-### Story 1.6: Staff sign-in and roles
+### Story 1.7: Staff sign-in and roles
 
 As a coordinator, doctor or admin,
 I want to sign in with my email and password and land in the clinic area,
@@ -417,20 +425,23 @@ So that I reach only what my role allows.
 **Given** a signed-in user
 **When** the token is issued
 **Then** an auth hook adds `app_role` (patient, coordinator, doctor or admin) and `clinic_id` from `app_metadata` without overwriting `role`, and access tokens expire in 10 minutes or less (AR5)
-**And** this story extends `app.user_role()` to require an active profile, so a disabled user's old token is refused at once, proven by a pgTAP case (AR5)
+
+**Given** the `profiles` table this story adds
+**When** `app.user_role()` checks that the caller's profile is active
+**Then** the check is a definer helper in the private schema with a stated reason and an empty `search_path`, so the `profiles` policies, which themselves use `app.user_role()`, cannot recurse; a disabled user's old token is refused at once, proven by pgTAP (AR5, AR17)
 
 **Given** a signed-in account with no role
 **When** it reaches the app
 **Then** it sees "You do not have access to this page." with a sign-out button and nothing else (FR-3)
 
-**Given** a seeded test account with the patient role
+**Given** a patient-role test account created by the test fixtures
 **When** it requests any clinic route
 **Then** it receives "You do not have access to this page." with no detail about records (FR-3)
-**And** the `profiles` table has policies and isolation tests, and the session ends when the user signs out (AR18)
+**And** `profiles` has isolation tests, and the session ends when the user signs out (AR18)
 
-### Story 1.7: Clinic area shell and an empty Today
+### Story 1.8: Clinic area shell and an empty Today
 
-As a coordinator or doctor,
+As a coordinator, doctor or admin,
 I want a navigation shell that works on my phone and my laptop and a Today screen,
 So that I always know where I am and what to open next.
 
@@ -438,8 +449,8 @@ So that I always know where I am and what to open next.
 
 **Given** a signed-in staff user on a phone under 600px
 **When** the clinic area loads
-**Then** a bottom bar shows Today and More, each with an icon and a label, the current item marked with a bar and a bold label (UX-DR9)
-**And** each later story that adds a screen registers its own navigation item for the roles allowed (Patients in 2.1, Review in 6.3 for Doctors, Plans in 5.3 for Coordinators, Settings for Admins), so no role ever sees a dead link (UX-DR28)
+**Then** a bottom bar shows four items with icons and labels, the current item marked with a bar and a bold label: Coordinator: Today, Patients, Plans, More; Doctor: Today, Patients, Review, More; Admin: Today, Patients, Settings, More. Review and Plans are also listed under More for every role allowed to read them (UX-DR9, UX-DR28)
+**And** each item appears only once the story that builds its screen is done (Patients in 2.1, Plans in 5.4, Review in 6.4), so no role sees a dead link
 
 **Given** a laptop at 1024px or wider
 **When** the clinic area loads
@@ -452,13 +463,13 @@ So that I always know where I am and what to open next.
 **Given** the Today screen
 **When** there is nothing to show
 **Then** it says "Nothing needs attention." with the clinic name from settings, and shows a skeleton with the word "Loading" while it loads (UX-DR21)
-**And** on a throttled mobile connection typical of the clinic's phones it becomes usable within about 3 seconds (BRD NFR-03)
+**And** under the Lighthouse "Slow 4G" mobile profile its largest content appears within 3 seconds (BRD NFR-03)
 
 **Given** the same staff user on a phone and a laptop
 **When** they use the available actions
 **Then** the same data and actions are present on both, every item is reachable by Tab, and the focus ring shows (NFR2, UX-DR23, UX-DR26)
 
-### Story 1.8: Admin sets clinic details, branding and terminology
+### Story 1.9: Admin sets clinic details, branding and terminology
 
 As an Admin,
 I want to set my clinic's name, contact details, branding and terminology, including the phase names,
@@ -467,12 +478,12 @@ So that the app speaks my clinic's language and shows the right phone number wit
 **Acceptance Criteria:**
 
 **Given** a signed-in Admin
-**When** they open More, Settings, Clinic
+**When** they open Settings, Clinic
 **Then** they can edit the clinic name, phone, display city label, default time zone, brand colours and terminology labels, including the six phase names, each validated (name and labels 1 to 40 characters, phone in international format) (FR-8, BR-11)
 
-**Given** a changed label or phase name
+**Given** a changed label
 **When** the Admin saves
-**Then** the new wording shows wherever it is used on the next load, including the phase chips and journey bar, with no code change, proven by a test that renames a phase (FR-8, BR-11)
+**Then** the new wording shows wherever it is used on the next load with no code change, proven by a test on a label shown in the shell; Stories 2.1 and 3.10 add the same test for phase names on the phase chips and journey bar (FR-8, BR-11)
 **And** no screen text names Ayurvedgram or Pune except through Clinic Settings (FR-8)
 
 **Given** a brand colour
@@ -484,7 +495,7 @@ So that the app speaks my clinic's language and shows the right phone number wit
 **Then** the screen is not in their navigation and the write is refused by policy (FR-8, FR-3)
 **And** a failed or conflicting save keeps the Admin's input and says what to do next (UX-DR21)
 
-### Story 1.9: Installable app and offline shell
+### Story 1.10: Installable app and offline shell
 
 As a patient or staff member,
 I want to add the app to my phone's home screen and still see a clear message when I am offline,
@@ -510,7 +521,7 @@ So that it opens like an app and never shows stale health information.
 **Then** an "Add to home screen" help page explains how, with steps for iPhone and Android (UX-DR27)
 **And** the service worker never stores a response from an authenticated route, proven by a test (AR20)
 
-### Story 1.10: Demo seed and isolation fixtures
+### Story 1.11: Demo seed and isolation fixtures
 
 As a builder,
 I want a repeatable demo data set of invented people and two clinics,
@@ -536,7 +547,7 @@ So that I can demonstrate every journey and the tests have realistic fixtures.
 **Then** only the one demo clinic is created and never the second clinic (AR4)
 **And** the seed command refuses to run if the target is not marked as a demo environment (NFR1)
 
-### Story 1.11: Feasibility check: region and sign-in link delivery
+### Story 1.12: Feasibility check: region and sign-in link delivery
 
 As a product owner,
 I want to know that the planned hosting region and the emailed sign-in link work before building on them,
@@ -551,7 +562,7 @@ So that a wrong assumption is found now, not after several epics.
 **Given** a development project in the chosen region and a sandbox SMTP
 **When** a sign-in link and code are requested for a test email address
 **Then** delivery time, link expiry, resend cooldown and whether a mail scanner can consume the link are recorded (spike S-4, AR16)
-**And** the latency from Europe and from Pune to the project is measured and recorded
+**And** the latency to the project is measured from cloud probes in Mumbai and Frankfurt and recorded
 
 **Given** the results
 **When** the story completes
@@ -560,7 +571,7 @@ So that a wrong assumption is found now, not after several epics.
 
 *Prerequisites that only Ravi can supply: Supabase organisation access and sandbox SMTP credentials.*
 
-### Story 1.12: Feasibility check: phone uploads, HEIC and signed links
+### Story 1.13: Feasibility check: phone uploads, HEIC and signed links
 
 As a product owner,
 I want to know that photos from an iPhone and an Android phone can be uploaded and opened safely,
@@ -582,42 +593,57 @@ So that the Documents epic does not hit a surprise late.
 **Then** a findings note in `docs/spikes/` records the working approach, the oldest phone tested and any change to Epic 7
 **And** no user-facing screen is added by this story
 
-### Story 1.13: Admin manages staff users
+
+### Story 1.14: Admin lists and adds staff
 
 As an Admin,
-I want to add staff, set their role, disable and re-enable them, and help them back in when they forget their password,
-So that only the right people can use the clinic area.
+I want to see my clinic's staff and add a new coordinator, doctor or admin,
+So that the right people can sign in.
 
 **Acceptance Criteria:**
 
 **Given** an Admin
-**When** they open More, Settings, People
+**When** they open Settings, People
 **Then** a list shows each staff member's name, email, role and whether the account is Active or Disabled (FR-3, UX-DR28)
 
 **Given** the Add staff form
 **When** the Admin enters a name, an email and a role (coordinator, doctor or admin)
-**Then** the account is created through `lib/privileged` with the clinic taken from the Admin's verified token, never from input, and the role and clinic stored in `app_metadata` (AR6, AR5)
+**Then** the account and an active profile are created through `lib/privileged` with the clinic taken from the Admin's verified token, never from input, and the role and clinic stored in `app_metadata` (AR6, AR5)
 **And** the new staff member receives an email to set their own password (locally in Mailpit), and the Admin can resend it
-**And** an email already used by any account, staff or patient, is refused with `conflict` and a plain message (FR-1)
+
+**Given** an email already used by any account, staff or patient, or by a patient record in the clinic
+**When** the Admin adds it
+**Then** it is refused with `conflict` and a plain message (FR-1)
+
+**Given** a Coordinator or Doctor
+**When** they request People or call its actions
+**Then** the screen is not in their navigation and the writes are refused by policy, and Staff of Clinic X cannot list or add Staff of Clinic Y, proven by pgTAP on `profiles` (FR-3, FR-4, AR10)
+
+### Story 1.15: Admin changes roles, disables staff, and staff reset passwords
+
+As an Admin or staff member,
+I want roles and access changed safely and a way back in after a forgotten password,
+So that access always matches who works at the clinic.
+
+**Acceptance Criteria:**
 
 **Given** a staff member's role is changed, or the account is disabled or re-enabled
 **When** the Admin confirms, with a confirmation that names the person
 **Then** policy checks follow the change at once, an old token no longer works (pgTAP), and the person's app refreshes its token and navigation on the next request instead of showing actions that would fail (AR5, AR18)
-**And** the last Admin cannot be demoted or disabled and an Admin cannot change their own role, each with a message that says why (FR-3)
-**And** records written by a disabled user keep their author, shown as "Former staff: <name>"
+**And** the last Admin cannot be demoted or disabled and an Admin cannot change their own role, each with a message that says why; demoting or disabling the last active Doctor warns that no one will be able to review check-ins or edit clinical rules (FR-3)
+
+**Given** records written by a disabled user
+**When** they are shown
+**Then** they keep their author, shown as "Former staff: <name>"
 
 **Given** a staff member who forgot their password
 **When** they choose "Forgot password" on the staff sign-in screen
 **Then** a reset email is sent with the same response whether or not the email exists, a cooldown on repeats, and no reset is sent to patient accounts (FR-1, AR16)
 
-**Given** a Coordinator or Doctor
-**When** they request People or call its actions
-**Then** the screen is not in their navigation and the writes are refused by policy, and Staff of Clinic X cannot list or change Staff of Clinic Y, proven by pgTAP on `profiles` (FR-3, FR-4, AR10)
-
-### Story 1.14: Release routine and clinic manifest
+### Story 1.16: Release routine and clinic manifest
 
 As a builder,
-I want one repeatable routine that updates every clinic's database before its app, without breaking a clinic part-way,
+I want one repeatable routine that updates every clinic's database before its app,
 So that clinic projects never drift apart.
 
 **Acceptance Criteria:**
@@ -631,21 +657,33 @@ So that clinic projects never drift apart.
 **Then** for each clinic in turn it checks CI passed, applies pending migrations, then deploys that clinic's app, and on a failure it stops, names the clinic that failed and lists which clinics are already released (AR19)
 **And** a dry-run option lists what would change for each clinic without changing anything
 
-**Given** migrations
-**When** they are written
-**Then** each one must keep the previous app version working (expand first, remove later), so a clinic whose database was migrated but whose app was not deployed still works, checked by running the previous app's tests against the migrated schema in CI (AR19)
+**Given** a manifest with one clinic and one with two
+**When** the dry run is executed against each
+**Then** both work, so adding a second clinic needs no change to the routine, and the steps are documented in the README for someone other than Ravi to follow (AR2, AR19)
+
+### Story 1.17: Migration safety checks
+
+As a builder,
+I want migrations that cannot break a clinic whose app has not been deployed yet,
+So that a release stopped part-way leaves every clinic working.
+
+**Acceptance Criteria:**
+
+**Given** a new migration
+**When** CI runs
+**Then** the previous release's app test suite runs against the migrated schema and must pass, so every migration keeps the previous app working (expand first, remove later) (AR19)
 
 **Given** the migrations folder
 **When** CI runs
 **Then** a check fails any change to a migration file that has already been released, because changes are forward-fix only (AR19)
 
-**Given** a manifest with one clinic and one with two
-**When** the dry run is executed against each
-**Then** both work, so adding a second clinic needs no change to the routine, and the steps are documented in the README for someone other than Ravi to follow (AR2, AR19)
+**Given** a migration that removes or renames a column still used by the previous release
+**When** CI runs
+**Then** it fails with a message naming the column and the rule (AR19)
 
 ## Epic 2: Patient records and onboarding
 
-The coordinator adds a patient in three steps (details, consent, review and invite), saves drafts, is warned of duplicates, and staff can list, search, filter, correct and move patients between phases or start a new episode for a returning patient. Covers FR-9 (list, search and filter), FR-10, FR-11, FR-13, FR-14, FR-15, FR-16, FR-47. The Invite is sent in Epic 3; the needs-attention block is built in Epic 3; documents and the patient photo are added after creation in Epic 7. The `patients` module is the only writer of `patients`, `episodes`, `phase_events` and `consents`; the `onboarding` module owns only `onboarding_drafts` and calls the `patients` module's exported functions (AR8). A patient has at most one open episode; every patient-facing screen reads that open episode only.
+The coordinator adds a patient in three steps (details, consent, review and invite), saves drafts, is warned of duplicates, and staff can list, search, filter, correct, remove and move patients between phases, close a finished visit or start a new one for a returning patient. Covers FR-9 (list, search and filter), FR-10, FR-11, FR-13, FR-14, FR-15, FR-16, FR-47. The Invite is sent in Epic 3; the needs-attention block is built in Epic 3; documents and the patient photo are added after creation in Epic 7. The `patients` module is the only writer of `patients`, `episodes`, `phase_events` and `consents`; the `onboarding` module owns only `onboarding_drafts` (AR8). A patient has at most one open episode. Patient screens for the plan, medicines, check-ins and arrival read the open episode only; "From your doctor" and Documents show the patient's own items from every episode, labelled by visit. Three functions defined here are extended by later stories as part of the definition of done (AR26): `episode_closing_cleanup` (what closing or leaving a phase withdraws), `patient_has_records` (what blocks removal) and `patient_removal_cleanup` (what removal switches off).
 
 ### Story 2.1: Patient list with phase, search and filter
 
@@ -658,8 +696,9 @@ So that I can open the right record in a few taps.
 **Given** the migrations
 **When** this story is applied
 **Then** `patients` and `episodes` tables exist, owned by the `patients` module, each with `clinic_id`, row-level security, Staff policies, and a Patient able to read only their own rows through `app.user_patient_id()` (AR3, AR4, AR8)
-**And** `episodes` has a `closed_at` time and a unique rule allowing at most one open episode per patient, and a helper `app.current_episode()` returns the caller's open episode for patient-facing policies and screens (FR-11)
-**And** pgTAP tests prove Patient A cannot read or write Patient B's rows, Staff of Clinic X cannot read Clinic Y's, and a Patient cannot write a patient or episode row, and the coverage check passes (FR-4, FR-5, AR18)
+**And** `episodes` has `closed_at` (a timestamp) and a unique rule allowing at most one open episode per patient, and a helper `app.current_episode()` returns the caller's open episode for patient-facing policies and screens (FR-11)
+**And** every Staff and Patient policy on these tables, and on every child table added later, excludes patients that have been removed, as part of the definition of done (AR26)
+**And** pgTAP tests prove Patient A cannot read or write Patient B's rows, Staff of Clinic X cannot read Clinic Y's, and a Patient cannot write a patient or episode row (FR-4, FR-5, AR18)
 
 **Given** the demo seed
 **When** it runs
@@ -667,18 +706,16 @@ So that I can open the right record in a few taps.
 
 **Given** a signed-in Staff user
 **When** they open Patients, which this story adds to the navigation
-**Then** a list shows each patient with name, a phase chip (number and the clinic's phase name) and last activity, and the whole row is the target; status badges are added by later stories (FR-9, UX-DR6, UX-DR13)
+**Then** a list shows each patient with name, a phase chip (number and the clinic's phase name, proven by a test that renames a phase in settings), a "Nothing due" badge until later stories add others, and last activity, defined as the latest of a phase change, a published plan, a submitted check-in and a logistics change (FR-9, UX-DR6, UX-DR13, BR-11)
 **And** with no patients the screen says "No patients yet. Add the first patient." (UX-DR21)
 
 **Given** the list
 **When** the user types in search or picks a phase filter
-**Then** results narrow by name, email or phone (phone matched on digits only, `%` and `_` treated as plain characters), and by phase, returning only patients of the user's clinic (FR-9)
-**And** on a laptop pressing "/" focuses search (UX-DR26)
+**Then** results narrow by name, email or phone (phone matched on digits only, `%` and `_` treated as plain characters) and by phase, returning only patients of the user's clinic, and on a laptop "/" focuses search (FR-9, UX-DR26)
 
 **Given** a patient row
 **When** it is opened
-**Then** the record shows an Overview with name, contact details, nationality and current phase, and the tabs Overview, Before arrival, Arrival, Care, After and Documents, the later tabs showing "Nothing here yet" (FR-9)
-**And** on a laptop the list sits at 360px beside the record, and on a phone the record opens full screen (UX-DR10, UX-DR24)
+**Then** the record shows an Overview with name, contact details, nationality and current phase, and the tabs Overview, Before arrival, Arrival, Care, After and Documents, the later tabs showing "Nothing here yet"; on a laptop the list sits at 360px beside the record, on a phone the record opens full screen (FR-9, UX-DR10, UX-DR24)
 
 ### Story 2.2: Add a patient
 
@@ -691,15 +728,15 @@ So that their record exists and I can start their journey.
 **Given** the migrations
 **When** this story is applied
 **Then** a `phase_events` table exists, owned by the `patients` module, with row-level security and pgTAP tests, and the SQL function `start_episode(patient, phase)` creates an episode and its first phase event in one transaction (AR14)
-**And** the migration adds a first phase event for every episode that already exists, so no episode lacks history (FR-10)
+**And** the migration adds a first phase event for every episode that already exists (FR-10)
 
 **Given** the Patients list
 **When** the coordinator taps Add patient
-**Then** a dedicated flow opens, separate from the list, with "Step 1 of 2" (Details, then Review), its step count driven by configuration so Story 2.5 can add the consent step (FR-13, UX-DR14)
+**Then** a dedicated flow opens, separate from the list, with "Step 1 of 2" (Details, then Review), its step count driven by configuration so a later step can be added (FR-13, UX-DR14)
 
 **Given** the details step
 **When** the coordinator fills name, email, phone and nationality
-**Then** the patient can also be given a date of birth, passport number and emergency contact name and phone, and a starting phase of Enquiry (default), Assessment or Planning (FR-13)
+**Then** the patient can also be given a date of birth, passport number, emergency contact name and phone, and a starting phase of Enquiry (default), Assessment or Planning (FR-13)
 **And** the photo and documents are added after creation from the "Add documents now" card (Epic 7), so the form takes no file
 
 **Given** a missing or invalid field
@@ -722,11 +759,11 @@ So that an interruption does not lose what I typed.
 **Given** the migrations
 **When** this story is applied
 **Then** an `onboarding_drafts` table exists, owned by the `onboarding` module, with `clinic_id`, a version number and row-level security letting only Staff of the clinic read and write it, with pgTAP tests (AR8, AR18)
+**And** this story enables `pg_cron` and adds a daily job, a scheduled function with no client parameters, that deletes drafts untouched for 30 days because they hold personal data `[ASSUMPTION: 30 days]` (FR-14, AR17)
 
 **Given** an onboarding in progress
 **When** the coordinator moves between steps, taps Save draft (always visible) or tries to leave
-**Then** the draft is saved automatically on each step change, explicitly on Save draft, and leaving prompts "Save as draft?" (FR-14, UX-DR14)
-**And** a draft creates no patient, no account and no Invite, and holds no file (FR-14, AR15)
+**Then** the draft is saved automatically on each step change, explicitly on Save draft, and leaving prompts "Save as draft?"; a draft creates no patient, no account and no Invite, and holds no file (FR-14, UX-DR14, AR15)
 
 **Given** saved drafts
 **When** the coordinator opens Patients
@@ -734,11 +771,11 @@ So that an interruption does not lose what I typed.
 
 **Given** two staff edit the same draft
 **When** the second saves from an older version
-**Then** the save is refused with `conflict` and a message, and the second user keeps their input (AR7)
+**Then** the save is refused with `conflict` and the second user keeps their input (AR7)
 
 **Given** a draft
-**When** it is discarded, completed or untouched for 30 days
-**Then** discarding asks for confirmation naming the draft; completing removes the draft in the same action, failing with `not_found` if it was discarded meanwhile; and drafts untouched for 30 days are deleted by the daily job, because they hold personal data `[ASSUMPTION: 30 days]` (FR-14, UX-DR26)
+**When** it is discarded or completed
+**Then** discarding asks for confirmation naming the draft, and completing removes the draft in the same action, failing with `not_found` if it was discarded meanwhile (FR-14, UX-DR26)
 
 ### Story 2.4: Duplicate patient check
 
@@ -750,11 +787,11 @@ So that I do not create a second record for the same person.
 
 **Given** the patients table
 **When** this story is applied
-**Then** email is unique per clinic regardless of capitalisation, phone numbers are stored in international format and passport numbers in capitals without spaces, so matches compare like with like (FR-15)
+**Then** email is unique per clinic among patients not removed, regardless of capitalisation, phone numbers are stored in international format and passport numbers in capitals without spaces (FR-15)
 
 **Given** the details step
 **When** the coordinator leaves the email, phone or passport field, and again when the patient is created
-**Then** the system checks the clinic's patients for a match (FR-15)
+**Then** the system checks the clinic's patients that are not removed for a match (FR-15)
 
 **Given** an email match
 **When** it is found
@@ -764,9 +801,9 @@ So that I do not create a second record for the same person.
 **When** it is found
 **Then** a warning shows the existing patient's name and phase with "Open that record" and "Continue anyway" (FR-15)
 
-**Given** the same email in another clinic's database
+**Given** the same email in another clinic's database, or on a removed patient
 **When** the check runs
-**Then** no match is shown, because the check reads only the user's own clinic, proven by pgTAP (FR-4)
+**Then** no match is shown, proven by pgTAP; an Admin who needs the removed record restores it from Removed patients (FR-4, FR-15)
 
 ### Story 2.5: Record consent during onboarding
 
@@ -791,8 +828,7 @@ So that consent is captured at the start with the wording the clinic uses.
 
 **Given** a patient is created
 **When** the consent is saved
-**Then** it stores the version that was displayed, refusing with `conflict` if the wording changed in the meantime, plus the time, who ticked it and how it was given; that version's text stays readable later (FR-16)
-**And** a draft resumed at step 2 does not carry the tick over (FR-16)
+**Then** it stores the version that was displayed, refusing with `conflict` if the wording changed meanwhile, plus the time, who ticked it and how it was given; that version's text stays readable later, and a draft resumed at step 2 does not carry the tick over (FR-16)
 
 **Given** a patient withdraws consent
 **When** Staff record the withdrawal with its date and how it was given
@@ -808,7 +844,8 @@ So that the record always shows where the patient is in the journey.
 
 **Given** the SQL function `move_phase(episode, expected_current_phase, new_phase, note)`
 **When** it is applied
-**Then** `episodes.phase` is writable only through it and it writes the history row in the same transaction; a direct update of `episodes.phase` is refused for every role, proven by pgTAP (FR-10, AR14)
+**Then** `episodes.phase` is writable only through it, it writes the history row and calls `episode_closing_cleanup(episode, leaving_phase)` in the same transaction, and a direct update of `episodes.phase` is refused for every role, proven by pgTAP (FR-10, AR14)
+**And** `episode_closing_cleanup` does nothing yet; Epics 6 and 9 extend it to withdraw open daily check-ins when an episode leaves Care and to pause follow-up schedules when it leaves Continuity (AR26)
 
 **Given** the patient's Overview
 **When** Staff choose a new phase
@@ -820,14 +857,30 @@ So that the record always shows where the patient is in the journey.
 
 **Given** a move to the phase the episode is already in, or a move of a closed episode
 **When** it is submitted
-**Then** it is refused with a plain message (FR-10)
+**Then** it is refused with a plain message, and history shows who, when, from which phase to which and the note, in date order (FR-10)
 
-**Given** a move
-**When** it completes
-**Then** history shows who, when, from which phase to which and the note, in date order (FR-10)
-**And** what each phase allows is stated where it matters: daily check-ins run only while in Care (Epic 6) and follow-up schedules only while in Continuity (Epic 9) (FR-10)
+### Story 2.7: Close a finished visit
 
-### Story 2.7: Start a new episode for a returning patient
+As a coordinator,
+I want to close an episode when the patient's visit and follow-up are over,
+So that nothing keeps running for a visit that has ended.
+
+**Acceptance Criteria:**
+
+**Given** an open episode
+**When** Staff choose Close visit on Overview and confirm, naming the patient
+**Then** `close_episode(episode, expected_current_phase)` sets `closed_at`, writes a phase event "closed" and calls `episode_closing_cleanup` in one transaction, which later epics extend to withdraw open check-ins, cancel follow-up schedules and resolve the episode's alerts (FR-11, AR14, AR26)
+
+**Given** a closed episode
+**When** anyone views it
+**Then** it shows as closed with its closing date in the clinic's zone, nothing on it can be edited except by starting a new episode, and the patient's Home shows "Your visit is complete." (FR-11, FR-12)
+
+**Given** a stale screen
+**When** Staff close an episode whose phase changed meanwhile
+**Then** it is refused with `conflict` (AR7)
+**And** a Patient cannot close an episode, proven by pgTAP (FR-3)
+
+### Story 2.8: Start a new episode for a returning patient
 
 As a coordinator,
 I want to start a new visit for a patient who has been treated before,
@@ -835,13 +888,14 @@ So that their record carries over and nothing is re-entered.
 
 **Acceptance Criteria:**
 
-**Given** a patient with an earlier episode
-**When** Staff choose Start new episode on Overview
+**Given** a patient whose last episode is closed or in Continuity
+**When** Staff choose Start new episode
 **Then** the starting phase is Assessment or Planning only, with no Enquiry option (FR-11, BR-04)
+**And** for a patient whose open episode is in any earlier phase, Start new episode is refused with "This patient's current visit is still in progress. Close it first." (FR-11)
 
 **Given** a new episode is started
-**When** it is created through `start_episode`
-**Then** the previous open episode is closed with today's date in the same transaction, so there is never more than one open episode, and an idempotency key makes a double tap create one episode (FR-11, AR7, AR14)
+**When** `start_episode` creates it
+**Then** any open episode is closed through `close_episode` in the same transaction, so there is never more than one open episode, and an idempotency key makes a double tap create one episode (FR-11, AR7, AR14)
 **And** the patient's details and earlier documents are unchanged and not asked for again (FR-11)
 
 **Given** the clinic's consent wording changed since the patient last agreed
@@ -850,12 +904,12 @@ So that their record carries over and nothing is re-entered.
 
 **Given** a patient with several episodes
 **When** Overview is shown
-**Then** episodes are listed newest first, each with its own phase and history, the closed ones marked closed with their closing date, and search finds the patient once (FR-9, FR-11)
+**Then** episodes are listed newest first with their phase, history and closing date, and search finds the patient once (FR-9, FR-11)
 
-### Story 2.8: Patient time zone and time display
+### Story 2.9: Patient time zone and time display
 
 As a coordinator or patient,
-I want times shown clearly in the right time zone with the clinic's time beside it,
+I want times shown clearly in my own time zone with the clinic's time beside it,
 So that flights and check-ins are never misread across countries.
 
 **Acceptance Criteria:**
@@ -869,16 +923,15 @@ So that flights and check-ins are never misread across countries.
 **Then** it defaults to the clinic's zone; the zone field pre-selects a zone only for a nationality with a single zone and asks for an explicit choice for countries with several (FR-47)
 
 **Given** a stored instant
-**When** a screen shows it to a viewer
-**Then** it reads "Thu 12 Nov, 14:35 CET (Pune 19:05)" with the city label from settings when the viewer's zone differs from the clinic's, and without the brackets when it does not (FR-47, UX-DR20)
-**And** instants are stored as `timestamptz` UTC (AR11, NFR4)
+**When** a screen shows it
+**Then** it is shown in the viewer's zone, which for a patient is `patients.timezone` and for Staff is the browser's zone, as "Thu 12 Nov, 14:35 CET (Pune 19:05)" with the city label from settings when that zone differs from the clinic's, and without the brackets when it does not; instants are stored as `timestamptz` UTC (FR-47, UX-DR20, AR11, NFR4)
 
 **Given** a local time that does not exist or occurs twice because of a daylight-saving change
 **When** it is entered
 **Then** a missing time moves forward to the first valid time and a repeated time takes the first occurrence, and the screen shows the resolved time before saving (FR-47)
-**And** unit tests cover Europe, India, the US West Coast and both daylight-saving changes, and a `local_date` helper returns the date in a given zone (AR11)
+**And** unit tests cover Europe, India, the US West Coast and both daylight-saving changes, and a `local_date(instant, zone)` helper is shared by every later story (AR11)
 
-### Story 2.9: Correct a patient's details
+### Story 2.10: Correct a patient's details
 
 As a coordinator,
 I want to correct a patient's details after the record is created,
@@ -898,34 +951,36 @@ So that a typo in a phone number, email or time zone does not stay on the record
 **When** it is saved
 **Then** times not yet passed (future check-ins and reminders) are computed in the new zone from then on, and past records are unchanged (FR-47)
 
-**Given** a change of email before the patient has a sign-in account
+**Given** a change of email
 **When** it is saved
-**Then** the new email is used for the next invite; a change after the account exists is handled in Epic 3 (FR-13)
+**Then** the new email is used from then on; Story 3.9 adds revoking pending invites and updating the sign-in account when the email changes (FR-13)
 **And** a Patient cannot edit their own record here, proven by pgTAP (FR-5)
 
-### Story 2.10: Remove a patient created by mistake
+### Story 2.11: Remove a patient created by mistake, and restore one
 
 As a coordinator or admin,
-I want to remove a patient record that was created in error,
-So that duplicates and test entries do not clutter the list.
+I want to remove a patient record created in error and restore one removed by mistake,
+So that duplicates and test entries do not clutter the list and mistakes can be undone.
 
 **Acceptance Criteria:**
 
-**Given** a patient with no invite sent and no clinical, logistics or payment records
+**Given** a patient for whom `patient_has_records(patient)` is false
 **When** a Coordinator or Admin chooses Remove patient and confirms by typing the patient's name
-**Then** the record is hidden from the list, search and every policy, with `deleted_at` set and the row kept (FR-9, UX-DR26)
+**Then** the record is hidden from the list, search and every policy, with `deleted_at` set and the row kept, and `patient_removal_cleanup(patient)` runs in the same transaction (FR-9, UX-DR26)
+**And** `patient_has_records` starts with consents and phase events beyond the first, and each later table-adding story extends it; `patient_removal_cleanup` starts empty and Epics 3, 6 and 9 extend it to disable the sign-in account, revoke invites, withdraw check-ins and cancel schedules (AR26)
 
-**Given** a patient with an invite or any clinical, logistics or payment record
+**Given** a patient with records
 **When** a Coordinator tries to remove them
 **Then** removal is refused with a message saying an Admin must do it, and an Admin can remove it after a second confirmation (FR-3)
 
 **Given** a removed patient
-**When** any role queries any table
-**Then** none of their rows are returned to patients, and Staff see them only through an Admin "Removed patients" list, proven by pgTAP (FR-5, AR10)
+**When** an Admin opens Settings, Removed patients
+**Then** they can restore the record, which clears `deleted_at` but does not re-enable a disabled sign-in account (FR-9)
+**And** no role sees a removed patient's rows elsewhere, proven by pgTAP (FR-5, AR10)
 
 ## Epic 3: Invite, patient sign-in and alerts
 
-A patient receives an invite, opens it on a phone, signs in by link or code with no password, and sees their journey Home. Notifications work through the in-app inbox and email, and staff see the needs-attention block. Covers FR-2, FR-9 (needs-attention block), FR-12, FR-19, FR-45, FR-46. The `notifications` module owns `notifications` and `alerts`; the `access` module owns `invites`. Events are raised only by database triggers and named SQL functions, never called by a client (AR12). The service-role key is read only in `lib/privileged` (AR6). No email, to a patient or to staff, ever carries a patient name, flag reason, field value or other health content.
+A patient receives an invite, opens it on a phone, signs in by link or code with no password, and sees their journey Home. Notifications work through the in-app inbox and email, and staff see the needs-attention block. Covers FR-2, FR-9 (needs-attention block), FR-12, FR-19, FR-45, FR-46. The `notifications` module owns `notifications` and `alerts`; the `access` module owns `invites`. Events are raised only by database triggers and named SQL functions, never by a client (AR12). The service-role key is read only in `lib/privileged` (AR6). No email, to a patient or to staff, carries a patient name, flag reason, field value or other health content. Sign-in and invite tokens and codes exist only in the email that carries them, never in the database, the outbox or a log.
 
 ### Story 3.1: Notification outbox, event triggers and the staff inbox
 
@@ -937,26 +992,23 @@ So that events that matter reach me inside the app.
 
 **Given** the migrations
 **When** this story is applied
-**Then** a `notifications` table exists, owned by the `notifications` module, with `clinic_id`, recipient auth user id, event type, subject, `dedupe_key`, payload, status, scheduled time and read state, with row-level security so a user reads and marks read only their own rows (AR12, FR-45)
-**And** pgTAP tests prove a user cannot read or insert another user's notifications and Staff of Clinic X cannot read Clinic Y's (AR18)
+**Then** a `notifications` table exists, owned by the `notifications` module, with `clinic_id`, recipient auth user id, event type, subject, `dedupe_key`, payload, status, scheduled time, claim time and read time, with row-level security so a user reads only their own rows, and no role has direct insert or update on it (AR12, FR-45)
+**And** a user marks a notification read only through `mark_notification_read(notification)`, which sets the read time of the caller's own row and nothing else, proven by pgTAP together with cross-user and cross-clinic read tests (AR18, AR14)
 
 **Given** the SQL function `app.emit_event(type, recipient, subject, dedupe_key, payload, mode)`
 **When** it is applied
-**Then** it is a definer function in a private schema with an empty `search_path`, its `EXECUTE` is revoked from `public`, `anon` and `authenticated`, and it is called only from database triggers and named SQL functions listed in a comment beside it, so no client can raise or forge an event, proven by a pgTAP case where a patient calling it is refused (AR12, AR17)
-**And** it accepts only event types from a closed list, uniqueness is on `(dedupe_key, recipient)`, mode `insert` ignores a repeated key and mode `update_unresolved` replaces the payload of an existing unresolved item with the same key
+**Then** it is a definer function in a private schema with an empty `search_path`, its `EXECUTE` is revoked from `public`, `anon` and `authenticated`, and it is called only from database triggers and named SQL functions listed beside it, so no client can raise or forge an event, proven by pgTAP (AR12, AR17)
+**And** it accepts only event types from a closed list, uniqueness is on `(dedupe_key, recipient)`, mode `insert` ignores a repeated key, and mode `update_unresolved` merges the new payload into an unresolved item with the same key while keeping that item's original `old` value
 
 **Given** a role-wide event
 **When** it is emitted
-**Then** it fans out one row per active user holding that role in the clinic, and if none is active it goes to the clinic's Admins (AR12)
-**And** an event for a patient who has no sign-in account yet is skipped without failing the action that caused it (AR12)
+**Then** it fans out one row per active user holding that role in the clinic; if none is active it goes to the clinic's active Admins; if there is still no one, it logs the event name and ids and never drops it silently (AR12)
+**And** an event for a patient with no sign-in account yet is skipped without failing the action that caused it
 
 **Given** a staff member with notifications
 **When** they open More, Updates, which this story adds
 **Then** the inbox lists them newest first, unread ones marked "New" in words, opening one marks it read, and an empty inbox says "No updates yet." (FR-45, UX-DR21)
-
-**Given** the demo seed
-**When** it runs
-**Then** one invented notification exists for the demo Coordinator (FR-48)
+**And** the demo seed adds one invented notification for the demo Coordinator (FR-48)
 
 ### Story 3.2: Needs-attention block on Today
 
@@ -968,7 +1020,7 @@ So that I act on the right thing first.
 
 **Given** the migrations
 **When** this story is applied
-**Then** an `alerts` table exists, owned by the `notifications` module, with `clinic_id`, event type, target role, patient, summary, created time, resolved time and who resolved it, with row-level security so only Staff of the clinic read it and a Patient never does, proven by pgTAP (AR12, AR18, FR-5)
+**Then** an `alerts` table exists, owned by the `notifications` module, with `clinic_id`, event type, target role, patient, episode, `dedupe_key`, payload, summary, created time, resolved time and who resolved it, unique on `(clinic_id, dedupe_key)` among unresolved alerts, with row-level security so only Staff of the clinic read it and a Patient never does, proven by pgTAP (AR12, AR18, FR-5)
 
 **Given** unresolved alerts
 **When** a Staff user opens Today
@@ -976,16 +1028,12 @@ So that I act on the right thing first.
 **And** Open goes to the right place on the patient record and does not resolve the alert by itself
 
 **Given** an alert
-**When** its resolving action is done (defined by the story that raises it) or Staff choose Resolve
-**Then** it moves to resolved with who resolved it and when, and the count drops (FR-9)
+**When** its resolving action is done (defined by the story that raises it), Staff choose Resolve, or its episode is closed
+**Then** it moves to resolved with who resolved it and when, and the count drops; this story extends `episode_closing_cleanup` to resolve the episode's open alerts (FR-9, AR26)
 
 **Given** no alerts
 **When** Today loads
-**Then** it says "Nothing needs attention." and the block works the same on phone and laptop (NFR2, UX-DR21)
-
-**Given** the demo seed
-**When** it runs
-**Then** one invented alert exists so the block can be demonstrated before real sources arrive in later epics (FR-48)
+**Then** it says "Nothing needs attention.", the block works the same on phone and laptop, and the demo seed adds one invented alert (NFR2, UX-DR21, FR-48)
 
 ### Story 3.3: Send email notifications promptly
 
@@ -995,13 +1043,13 @@ So that I do not need to keep the app open to know something happened.
 
 **Acceptance Criteria:**
 
-**Given** a new notification of an email-worthy type (invite, sign-in, landed, help, request decision, check-in ready)
-**When** it is created
+**Given** a new notification of an email-worthy type (landed, help, request decision, check-in ready, plan published, shared note)
+**When** it is created with a scheduled time that has arrived
 **Then** the database calls the sender route at once through `pg_net` with a signed header, and the route accepts only signed calls and refuses unsigned ones (AR12, AR6)
 
 **Given** the sender
 **When** it picks up notifications
-**Then** it claims each row so overlapping runs cannot send the same email twice, re-checks at send time that the recipient is still active and uses their current email, and records the attempt (AR12, NFR7)
+**Then** it takes only pending rows whose scheduled time has arrived, claims each with a 15-minute lease so overlapping runs cannot send it twice and a crashed run's rows are picked up again, re-checks that the recipient is still active (marking the row "skipped, inactive" if not) and uses their current email (AR12, NFR7)
 **And** it is the only code that reads pending notifications with the service-role key, inside `lib/privileged` (AR6)
 
 **Given** any event type
@@ -1022,17 +1070,15 @@ So that a passing outage does not lose an important update.
 
 **Given** `pg_cron`
 **When** the hourly sweep runs
-**Then** it calls the sender for notifications that failed or were not yet sent, through the same signed route (AR12)
+**Then** it calls the sender for notifications that failed, were never sent, or whose claim lease has expired, through the same signed route (AR12)
 
 **Given** a failed send
 **When** retries happen
-**Then** there are three attempts in all (immediately, then at the next two hourly sweeps), each failure records its error text, and after the third the status is failed (FR-46)
-**And** the in-app notification exists whatever happens to the email (FR-46)
+**Then** there are three attempts in all (immediately, then at the next two hourly sweeps), each failure records its error text, after the third the status is failed, and the in-app notification exists whatever happens to the email (FR-46)
 
 **Given** the sweep runs twice for the same window
 **When** both complete
-**Then** no email is sent twice, proven by an integration test (NFR7)
-**And** the scheduled function takes no client parameters and cannot be called by `authenticated`, proven by pgTAP (AR17)
+**Then** no email is sent twice, proven by an integration test, and the scheduled function takes no client parameters and cannot be called by `authenticated`, proven by pgTAP (NFR7, AR17)
 
 ### Story 3.5: Rate limits and browser hardening
 
@@ -1044,20 +1090,19 @@ So that nobody can break into an account by trying again and again.
 
 **Given** the migrations
 **When** this story is applied
-**Then** a rate-limit table and helper exist, with row-level security and pgTAP tests, storing counts per email and per network address in the database rather than in server memory (AR21, AR18)
+**Then** a rate-limit table stores attempts keyed by hashes of the email, the network address and, where relevant, the invite, written only through a definer function with a stated reason, with row-level security and pgTAP tests, and rows older than 24 hours are purged by the scheduled job (AR21, AR18, BRD NFR-06)
 
-**Given** the patient link-and-code request and resend endpoints
-**When** a client exceeds the limit
-**Then** the endpoint answers with the `rate_limited` result and says when to try again, a legitimate user under the limit is unaffected, and the per-address limit allows for a whole clinic behind one network address (AR21, AR7)
-**And** each later story that adds a public endpoint (invite, upload, consultation request) applies the helper in its own criteria
+**Given** the patient link-and-code request endpoint
+**When** a client exceeds 5 requests per email or 100 per network address in 15 minutes
+**Then** the endpoint answers with the `rate_limited` result and says when to try again, and a legitimate user under the limit is unaffected `[ASSUMPTION: these limits; 100 per address allows a clinic behind one address]` (AR21, AR7)
+**And** each later story that adds a public endpoint (invite redemption, upload, consultation request) applies the helper in its own criteria
 
 **Given** any page
 **When** it loads
-**Then** a strict content security policy and frame, referrer and permissions headers are set, and an automated check fails if a response lacks them (AR21)
-**And** the policy permits only what the app needs; the photo conversion and storage upload stories extend it and test that uploads still work
+**Then** a strict content security policy and frame, referrer and permissions headers are set, and an automated check fails if a response lacks them; the photo conversion and upload stories extend the policy and test that uploads still work (AR21)
 
 **Given** a repeated request for a link
-**When** it comes within the cooldown
+**When** it comes within the 60-second cooldown
 **Then** it is refused with the seconds left, with the same response whether or not the email exists (UX-DR21, AR16)
 
 ### Story 3.6: Send an invite to a patient
@@ -1070,12 +1115,13 @@ So that they can open their plan on their own phone.
 
 **Given** the migrations
 **When** this story is applied
-**Then** an `invites` table exists, owned by the `access` module, storing a hashed token, a hashed code, the email, `clinic_id`, the patient, an expiry, a status (Sent, Accepted, Expired, Email failed, Revoked) and an accepted time, with row-level security so only Staff of the clinic create or read invites, and pgTAP tests (AR16, AR18)
+**Then** an `invites` table exists, owned by the `access` module, storing a hashed token, a hashed code, the email, `clinic_id`, the patient, an expiry, a failed-attempt count, a status (Sent, Redeeming, Accepted, Expired, Email failed, Revoked) and an accepted time, at most one Sent invite per patient, with row-level security so only Staff of the clinic create or read invites, and pgTAP tests (AR16, AR18)
 
-**Given** a patient record
+**Given** a patient record that is not removed, whose email belongs to no staff account
 **When** Staff press Send invite on Overview, or choose "Send invite now" at the end of onboarding
-**Then** the invite is created by `lib/privileged` with the clinic taken from the Staff caller's verified token, the role fixed to patient and the patient checked to belong to that clinic, and no sign-in account is created yet (AR6, AR16, FR-19)
-**And** the email is built and sent at once from `lib/privileged`, and the raw token and code exist only in that email, never in the database, the notification outbox or a log (AR16)
+**Then** the invite is created by `lib/privileged` with the clinic taken from the Staff caller's verified token, the role fixed to patient and the patient checked to belong to that clinic, with an idempotency key, and no sign-in account is created yet (AR6, AR16, FR-19)
+**And** the email is built and sent at once from `lib/privileged`, and the raw token and code exist only in that email (AR16)
+**And** a removed patient or a staff email is refused with a plain message
 
 **Given** an invite
 **When** Overview shows it
@@ -1101,19 +1147,25 @@ So that I can see my information without learning a new system.
 **Given** the invite email
 **When** the patient opens the link on a phone
 **Then** a page shows "Open your AyurSaathi account" with one button, and merely loading the page, as a mail scanner would, does not use the invite, proven by a test that loads it and then redeems (FR-2, AR16)
+**And** a patient can instead type their email and the six-digit code from the email; the code is checked only together with that email, and after 5 wrong codes the invite is locked and the patient is told to ask the clinic for a new one, proven by an integration test (AR16, AR21)
 
-**Given** the patient presses the button, or types the six-digit code from the email with one-time-code autofill
-**When** the invite is valid
-**Then** `lib/privileged` creates the patient's sign-in account at this moment, with `app_role` patient, the clinic and the patient taken only from the invite row, marks the invite Accepted, and signs the patient in by generating and verifying a one-time sign-in token on the server in the same request (FR-2, AR6, AR16)
-**And** the invite can be redeemed only once, and the email it was sent to must not already belong to a staff account, otherwise redemption is refused with a message to contact the clinic
+**Given** a valid invite
+**When** it is redeemed
+**Then** a single update moves the invite from Sent to Redeeming, so a second press or a parallel code entry cannot redeem it twice; `lib/privileged` then creates the sign-in account with `app_role` patient and the clinic and patient taken only from the invite row, creates the patient's active profile in the same step, marks the invite Accepted and signs the patient in by generating and verifying a one-time sign-in token on the server in the same request (FR-2, AR6, AR16)
+**And** if a step fails after the account was created, a retry reuses that account when its email and patient match and finishes the redemption
+
+**Given** the invited email already belongs to a staff account
+**When** redemption is attempted
+**Then** it is refused with a message to contact the clinic (AR16)
 
 **Given** another user is signed in on that browser
 **When** the patient redeems
 **Then** the app asks to sign that user out first, naming the account, so a staff session is never replaced silently (AR16)
 
-**Given** a used, revoked or expired invite
+**Given** a used, revoked, locked or expired invite
 **When** it is opened
 **Then** the patient sees "That link has already been used or has expired. Ask your clinic for a new one." (FR-2, UX-DR21)
+**And** a freshly redeemed patient can read their own record, proven by a pgTAP case
 
 ### Story 3.8: Returning patients sign in by link or code
 
@@ -1125,16 +1177,20 @@ So that I can come back to my plan, including after I have gone home.
 
 **Given** the patient sign-in screen
 **When** a patient enters their email
-**Then** a link and a six-digit code are sent only if the email belongs to an active patient account, and the response is the same in every case, including for a staff email, so the screen reveals nothing and gives staff no passwordless sign-in (FR-2, AR16)
-**And** the cooldown and rate limit apply (AR21)
+**Then** the server checks the email belongs to an active patient account, and only then `lib/privileged` creates a sign-in link and a six-digit code and sends them directly, never through the notification outbox; the response is the same in every case, including for a staff email, so the screen reveals nothing and staff get no passwordless sign-in (FR-2, AR16)
+**And** the cooldown and rate limit from Story 3.5 apply (AR21)
+
+**Given** the sign-in link
+**When** it is opened
+**Then** it shows a page with one "Sign in" button, so a mail scanner loading it uses nothing, and the code stays valid until the button is pressed or the code is typed (FR-2, AR16)
 
 **Given** the link or the code
 **When** it is used within one hour
-**Then** the patient is signed in; after an hour, or once used, it is refused and the screen offers to send a new one (FR-2) `[ASSUMPTION: one hour]`
+**Then** the patient is signed in; after an hour, or once used, it is refused and the screen offers to send a new one `[ASSUMPTION: one hour]` (FR-2)
 
-**Given** a link from a notification email to a specific screen, such as a follow-up check-in
-**When** the patient is signed out
-**Then** after signing in they land on that screen, with the destination taken only from an allowlist of app paths (AR16, UX-DR21)
+**Given** a link from a notification email to a specific screen
+**When** the patient is signed out, or their session expired on any screen
+**Then** after signing in they land on that screen, with the destination taken only from an allowlist of app paths; if that screen no longer applies (for example a check-in that has closed) they see why and where to go next (AR16, UX-DR21)
 
 **Given** a signed-in patient
 **When** they request any clinic route
@@ -1154,51 +1210,59 @@ So that nobody other than the patient can read their record.
 
 **Given** a patient with a sign-in account
 **When** a Coordinator or Admin chooses Disable patient access and confirms by naming the patient
-**Then** the account is disabled through `lib/privileged`, `app.user_role()` returns no role for it at once, existing sessions stop working within the token lifetime, and a pgTAP case proves an old token is refused (AR5, AR6)
+**Then** the account is disabled through `lib/privileged`, `app.user_role()` returns no role for it at once, existing sessions stop within the token lifetime, scheduled check-ins are no longer created for that patient, and a pgTAP case proves an old token is refused (AR5, AR6)
 **And** access can be re-enabled the same way
 
-**Given** a patient whose email must change after the account exists
-**When** Staff save the new email through Edit details
-**Then** `lib/privileged` changes the sign-in account's email, pending invites to the old address are revoked, and the patient is told at both addresses that the email changed, without health content (FR-13, AR6)
+**Given** a change of the patient's email through Edit details
+**When** it is saved
+**Then** any pending invite is revoked; if a sign-in account exists, `lib/privileged` changes its email, refusing with `conflict` before anything changes if the new email belongs to another account; and the patient is told at both addresses that the email changed, without health content (FR-13, AR6)
 
-**Given** a Patient
-**When** they try any of these actions
-**Then** they are refused (FR-3)
+**Given** a patient is removed (Story 2.11)
+**When** the removal runs
+**Then** this story extends `patient_removal_cleanup` to disable the sign-in account and revoke pending invites in the same action (AR26)
+**And** a Patient cannot use any of these actions (FR-3)
 
-### Story 3.10: Patient Home with the journey bar and updates
+### Story 3.10: Patient Home shell, journey bar and today card
 
 As a patient,
-I want a Home screen that shows where I am in my journey and what is new,
+I want a Home screen that shows where I am in my journey,
 So that I know what happens next without searching WhatsApp.
 
 **Acceptance Criteria:**
 
 **Given** a signed-in patient with an open episode
 **When** Home loads
-**Then** it shows a greeting and a "Step N of 6, <phase name from settings>" line with a six-segment bar, completed steps marked "Done" and the current step "Now", read by a screen reader as "Step 4 of 6, Arrival, now" (FR-12, UX-DR6, UX-DR23)
+**Then** it shows a greeting and a "Step N of 6, <phase name from settings>" line with a six-segment bar, completed steps marked "Done" and the current step "Now", read by a screen reader as "Step 4 of 6, Arrival, now", proven by a test that renames a phase in settings (FR-12, UX-DR6, UX-DR23, BR-11)
 
 **Given** the today card
 **When** Home loads
-**Then** it shows, by phase of the open episode: Enquiry, Assessment or Planning: "Your clinic is preparing your visit."; Arrival: the arrival details when entered (Epic 4) or "Your travel details will appear here."; Care: today's published plan summary and whether a check-in is due (Epics 5 and 6) or "Nothing is planned for today."; Continuity: the next follow-up date (Epic 9) (FR-12)
+**Then** it shows by phase: Enquiry, Assessment or Planning: "Your clinic is preparing your visit."; any other phase: "Nothing is planned for today." until the arrival, plan, check-in and follow-up stories each add their content to the card (FR-12)
 **And** a patient with no open episode sees "Your visit is complete. Your clinic will be in touch." instead of the journey bar (FR-12)
 
 **Given** the patient shell
 **When** it renders
-**Then** the bottom bar shows Home, Plan, Documents and Check-in with icons, labels and 56px targets, and Plan, Documents and Check-in show their empty states until their epics are built (UX-DR9, UX-DR21)
+**Then** the bottom bar shows Home, Plan, Documents and Check-in with icons, labels and 56px targets, Plan, Documents and Check-in show their empty states until their epics are built, and Home is one column up to 560px with 18px text, usable at 200% zoom, and passes the automated accessibility check (UX-DR9, UX-DR21, UX-DR2, UX-DR23, UX-DR24)
+
+### Story 3.11: Updates and settings on the patient's Home
+
+As a patient,
+I want to see what is new and to change how the app looks or sign out,
+So that I notice changes from the clinic and stay in control on a shared phone.
+
+**Acceptance Criteria:**
 
 **Given** Updates on Home
 **When** notifications exist
-**Then** they list newest first with "New" in words, opening one marks it read, and a patient sees only their own (FR-45, FR-5)
+**Then** they list newest first with "New" in words, opening one marks it read through `mark_notification_read`, and a patient sees only their own, proven by an end-to-end test with Patient A and Patient B (FR-45, FR-5)
 **And** the footer shows the clinic phone from settings and "In an emergency, call your local emergency number." (UX-DR22)
 
 **Given** the Settings link in the Home header
 **When** the patient opens it
-**Then** they can choose the theme (System, Light or Dark) and Sign out, which ends the session and clears the app-shell cache (UX-DR1, AR20)
-**And** Home is one column up to 560px, 18px body text, usable at 200% zoom, and passes the automated accessibility check; an end-to-end test proves Patient A never sees Patient B's data (UX-DR2, UX-DR23, UX-DR24, FR-5)
+**Then** they can choose the theme (System, Light or Dark) and Sign out, which ends the session and clears the app-shell cache and any unsent check-in answers held on the device (UX-DR1, AR20)
 
 ## Epic 4: Arrival
 
-The clinic enters pickup and stay, the patient adds flight details and sees the arrival-day card, and taps I have landed or I need help. The coordinator is alerted. Covers FR-25, FR-26, FR-27, FR-28, FR-29, FR-30. The `arrival` module owns `flights`, `pickups`, `accommodations` and `arrival_events`; Coordinators and Admins write them, Doctors read them, per the PRD role table (AR8, AR10). Patients never write these tables directly: their changes go through named SQL functions, and alerts are raised by triggers through `app.emit_event` (AR12, AR14). All arrival times are entered and shown in the arrival airport's zone, which defaults to the clinic's zone, labelled with the city. This epic completes the walking skeleton.
+The clinic enters pickup and stay, the patient adds flight details and sees the arrival-day card, and taps I have landed or I need help. The coordinator is alerted. Covers FR-25, FR-26, FR-27, FR-28, FR-29, FR-30. The `arrival` module owns `flights`, `pickups`, `accommodations` and `arrival_events`; Coordinators and Admins write them, Doctors read them, per the PRD role table (AR8, AR10). Patients never write these tables directly: their changes go through named SQL functions, and alerts are raised by triggers through `app.emit_event` (AR12, AR14). An arrival time is entered as the local time at the arrival airport (the clinic's zone by default) and shown, as the PRD requires, in each viewer's own zone with the clinic's city time in brackets (FR-25, FR-28, Story 2.9). This epic completes the walking skeleton.
 
 ### Story 4.1: Flight details
 
@@ -1210,25 +1274,25 @@ So that everyone knows when to expect the patient.
 
 **Given** the migrations
 **When** this story is applied
-**Then** a `flights` table exists, owned by the `arrival` module, with `clinic_id`, the episode, flight number, arrival airport, arrival instant in UTC, `updated_by` and `updated_at`, one inbound flight per episode, with row-level security and pgTAP tests (AR3, AR4, AR8, AR18)
+**Then** a `flights` table exists, owned by the `arrival` module, with `clinic_id`, the episode, flight number, arrival airport, arrival instant in UTC, a version, `updated_by` and `updated_at`, one inbound flight per episode, with row-level security and pgTAP tests (AR3, AR4, AR8, AR18)
 **And** Coordinators and Admins write, Doctors read, a Patient reads only their open episode's flight, and a Doctor's write is refused, proven by pgTAP (FR-25, FR-5, AR10)
 
 **Given** a signed-in patient
 **When** they open Arrival details from Home and add or change their flight
-**Then** the change goes through `set_own_flight(flight_number, arrival_local_time)`, which takes the episode from the caller's open episode, sets `updated_by` from the caller, and is allowed only while that episode is open and not past the Arrival phase; the patient has no direct write on the table, proven by pgTAP (FR-25, AR14)
+**Then** the change goes through `set_own_flight(flight_number, arrival_airport, arrival_local_time, expected_version)`, which takes the episode from the caller's open episode, sets `updated_by` from the caller, is allowed only while that episode is open and in Planning or Arrival, and refuses a stale version with `conflict`; the patient has no direct write on the table, proven by pgTAP including a patient save that conflicts with a staff save (FR-25, AR14, AR7)
 
 **Given** an arrival time
 **When** it is entered by a patient or Staff
-**Then** it is read as the local time at the arrival airport (the clinic's zone by default), stored in UTC, and shown everywhere as "Thu 12 Nov, 19:05 Pune time", with the viewer's own time in brackets when their zone differs (FR-25, AR11, UX-DR20)
+**Then** it is read as the local time at the arrival airport (the clinic's zone by default), stored in UTC, and shown in the viewer's zone with the clinic's city time in brackets, for example "Thu 12 Nov, 14:35 CET (Pune 19:05)" (FR-25, AR11, UX-DR20)
+**And** an arrival more than a day in the past or more than a year ahead is refused with "Check the arrival date." (FR-25)
 
 **Given** invalid input
 **When** the form is submitted
 **Then** a flight number not in airline-code-plus-number form shows "Enter the flight number as airline code and number, for example LX 148." and a missing time shows "Enter the arrival date and time." `[ASSUMPTION: flight number format check]` (FR-25)
 
-**Given** a patient and Staff edit the flight at nearly the same time
-**When** the second save is from an older version
-**Then** it is refused with `conflict` and the user sees the current value (AR7)
-**And** Staff can remove a flight entered by mistake, with a confirmation naming it (UX-DR26)
+**Given** a flight entered by mistake
+**When** Staff remove it and confirm naming it
+**Then** it is removed, any unresolved flight-change alert for it is resolved, and the next flight the patient adds counts as a first entry (UX-DR26, FR-30)
 
 ### Story 4.2: Pickup details
 
@@ -1240,16 +1304,16 @@ So that the patient knows who is meeting them.
 
 **Given** the migrations
 **When** this story is applied
-**Then** a `pickups` table exists, owned by the `arrival` module, with `clinic_id`, the episode, driver name and phone, car, plate, meeting point and pickup time, with row-level security and pgTAP tests (AR3, AR8, AR18)
+**Then** a `pickups` table exists, owned by the `arrival` module, with `clinic_id`, one pickup per episode, driver name and phone, car, plate, meeting point, pickup time in UTC and a version, with row-level security and pgTAP tests (AR3, AR8, AR18)
 **And** Coordinators and Admins write, Doctors read, a Patient reads only their open episode's pickup and cannot write (FR-26, FR-5, AR10)
 
 **Given** the Arrival tab
 **When** Staff enter and save pickup details
-**Then** they show in a Pickup section visible to the patient, a missing driver phone shows "Not yet confirmed." without blocking the save, and a phone must include a country code (FR-26, UX-DR21)
+**Then** they show in a Pickup section visible to the patient, a missing driver phone shows "Not yet confirmed." without blocking the save, a phone must include a country code, and a stale save is refused with `conflict` (FR-26, UX-DR21, AR7)
 
 **Given** a saved change
 **When** at least one field actually changed
-**Then** a trigger notifies the patient "Your pickup details were updated." through `app.emit_event`, with repeated saves within 10 minutes sharing one notification; a save with no change notifies no one (FR-26, AR12)
+**Then** a trigger notifies the patient "Your pickup details were updated." through `app.emit_event`, and a further change while that notification is still unread within 10 minutes updates it instead of adding another; a save with no change notifies no one (FR-26, AR12)
 
 ### Story 4.3: Stays and room changes
 
@@ -1261,16 +1325,16 @@ So that the patient always knows where to go.
 
 **Given** the migrations
 **When** this story is applied
-**Then** an `accommodations` table exists, owned by the `arrival` module, with `clinic_id`, the episode, place, room, check-in and check-out times in the clinic's zone, with row-level security and pgTAP tests, allowing several stays per episode that do not overlap (AR3, AR8, AR18, BRD FR-CAR-06)
+**Then** an `accommodations` table exists, owned by the `arrival` module, with `clinic_id`, the episode, place, room, check-in time and an optional check-out time stored in UTC (entered and shown in the clinic's zone), with row-level security and pgTAP tests, and a database constraint that stays of one episode do not overlap, an open-ended stay counting as running until it is given a check-out (AR3, AR8, AR18, BRD FR-CAR-06)
 **And** Coordinators and Admins write, Doctors read, a Patient reads only their open episode's stays (FR-27, FR-5)
 
 **Given** the Arrival tab
 **When** Staff add a stay or record a room change
-**Then** the stays list in date order, the current one is marked "Now", and a check-out before check-in or an overlap is refused with a message that says which dates clash (FR-27)
+**Then** stays list in date order, the stay covering the current time is marked "Now", or when none does the next one is marked "Next", a new stay may start exactly when the previous one ends, and a check-out before check-in or an overlap is refused with a message naming the clashing dates (FR-27)
 
 **Given** a saved change that actually changed something
 **When** it is saved
-**Then** the patient is notified "Your stay details were updated." through a trigger and `app.emit_event`, at most once per 10 minutes (FR-27, AR12)
+**Then** the patient is notified "Your stay details were updated." through a trigger and `app.emit_event`, merged as in Story 4.2 (FR-27, AR12)
 
 ### Story 4.4: Arrival-day card and arrivals on Today
 
@@ -1280,14 +1344,13 @@ So that I have everything I need on arrival day in one place.
 
 **Acceptance Criteria:**
 
-**Given** a patient whose open episode is in the Arrival phase, or whose arrival day is today or tomorrow
+**Given** a patient whose open episode is in Arrival, or in Planning with an arrival date within the next two days in the clinic's zone
 **When** Home loads
-**Then** an arrival-day card shows the flight and arrival time in the airport's local time, the driver's name and phone, the car, plate and meeting point, and the current stay (FR-28, UX-DR20)
-**And** any field not yet entered shows "Not yet confirmed." and the rest still shows (FR-28, UX-DR21)
+**Then** the today card (from Story 3.10) shows the arrival details: flight and arrival time, the driver's name and phone, the car, plate and meeting point, and the current or next stay, with any field not yet entered shown as "Not yet confirmed." (FR-28, FR-12, UX-DR20, UX-DR21)
 
-**Given** the episode moves to Care, or the day after arrival has passed
+**Given** the episode has moved to Care, or the arrival date in the clinic's zone is more than one day past
 **When** Home loads
-**Then** the card is no longer shown (FR-28)
+**Then** the arrival details are no longer shown (FR-28)
 
 **Given** the card on a phone at 200% zoom and 320px width
 **When** it is viewed
@@ -1295,7 +1358,7 @@ So that I have everything I need on arrival day in one place.
 
 **Given** Staff
 **When** they open Today or the Patients list
-**Then** Today lists patients arriving today with their arrival time, and the Patients list shows an "Arriving today" badge for them (FR-9, UX-DR13)
+**Then** Today lists patients whose arrival falls today in the clinic's zone, with their arrival time, and the Patients list shows an "Arriving today" badge for them (FR-9, UX-DR13)
 
 ### Story 4.5: "I have landed" and "I need help"
 
@@ -1307,15 +1370,15 @@ So that someone knows and can act.
 
 **Given** the migrations
 **When** this story is applied
-**Then** an `arrival_events` table exists, owned by the `arrival` module, with `clinic_id`, the episode, type (landed or help), time and who recorded it, with row-level security and pgTAP tests; patients create events only through `record_arrival_event(type)`, which uses the caller's open episode (AR8, AR14, AR18, FR-5)
+**Then** an `arrival_events` table exists, owned by the `arrival` module, with `clinic_id`, the episode, type (landed or help), time and who recorded it, with row-level security and pgTAP tests; patients create events only through `record_arrival_event(type, idempotency_key)`, which uses the caller's open episode and is allowed only in Planning or Arrival (AR8, AR14, AR18, FR-5)
 
-**Given** the arrival-day card
+**Given** the arrival details on Home
 **When** the patient taps "I have landed"
-**Then** the event is saved, a trigger raises a Coordinator alert and notification through `app.emit_event`, landed is recorded once per episode, and the screen says "Thank you. Your coordinator has been told." with the clinic phone (FR-29, AR12)
+**Then** the event is saved, a trigger raises a Coordinator alert and notification through `app.emit_event`, and the screen says "Thank you. Your coordinator has been told." with the clinic phone; landed is recorded once per episode and a second tap shows the same thank-you without a new alert (FR-29, AR12)
 
 **Given** the patient taps "I need help with my pickup"
 **When** the event is saved
-**Then** the coordinators are alerted, a new help request is raised again if the previous one was already resolved, and the screen shows the clinic phone and "For a medical emergency, call your local emergency number." and states that this button is about the pickup (FR-29, UX-DR22, BR-06)
+**Then** the coordinators are alerted, a new help alert is raised if the previous one was already resolved, a retry with the same idempotency key raises nothing new, and the screen shows the clinic phone and "For a medical emergency, call your local emergency number." and states that this button is about the pickup (FR-29, UX-DR22, BR-06)
 
 **Given** the patient is offline or the request fails
 **When** they tap either button
@@ -1343,7 +1406,7 @@ So that I can arrange or re-plan the pickup in time.
 
 **Given** the patient changes the flight again while the alert is unresolved
 **When** the change is saved
-**Then** the same alert is updated (mode `update_unresolved`), keeping the value from before the first unresolved change as "old" and showing the latest as "new" (FR-30, NFR7)
+**Then** the same alert is updated in `update_unresolved` mode, keeping the value from before the first unresolved change as "old" and showing the latest as "new" (FR-30, NFR7)
 
 **Given** the alert
 **When** the coordinator opens it
@@ -1352,15 +1415,15 @@ So that I can arrange or re-plan the pickup in time.
 ### Story 4.7: Walk the arrival journey end to end
 
 As a product owner,
-I want to walk Anna's arrival journey from invite to landed in one repeatable run,
+I want to walk Anna's arrival journey from onboarding to landed in one repeatable run,
 So that the walking skeleton is proven working, not assumed.
 
 **Acceptance Criteria:**
 
 **Given** a clean demo database and Mailpit
-**When** the end-to-end test for UJ-1 runs, with the sender run on demand
-**Then** a coordinator creates a patient and sends the invite, the invite arrives in Mailpit, the patient redeems it on a phone-sized browser, Home shows the journey bar, the patient adds a flight, sees the pickup and stay the coordinator entered, taps "I have landed", and the coordinator's Today shows the alert (UJ-1; FR-1 to FR-3, FR-7, FR-9, FR-12 to FR-16, FR-19, FR-25 to FR-30, FR-45, FR-46)
-**And** it also runs the failure case, where the invite page is loaded first by a mail scanner and the patient still redeems it
+**When** the end-to-end test for UJ-1 and the onboarding part of UJ-2 runs, with the sender run on demand
+**Then** a coordinator starts onboarding, is interrupted and resumes from the draft, is blocked by an existing patient's email, then creates the patient and sends the invite; the invite arrives in Mailpit; the patient redeems it on a phone-sized browser; Home shows the journey bar; the patient adds a flight, sees the pickup and stay the coordinator entered, taps "I have landed"; and the coordinator's Today shows the alert (UJ-1, UJ-2; FR-1 to FR-3, FR-7, FR-9, FR-12 to FR-16, FR-19, FR-25 to FR-30, FR-45, FR-46)
+**And** it also runs the case where the invite page is loaded first by a mail scanner and the patient still redeems it
 
 **Given** the run
 **When** it completes
@@ -1373,7 +1436,7 @@ So that the walking skeleton is proven working, not assumed.
 
 ## Epic 5: Plan and patient day
 
-The Doctor records findings, notes and medicines. The coordinator builds, copies and publishes the Day Plan and records treatments given. The patient sees the schedule, meals and medicines, ticks medicines taken, and reads what the Doctor shares in a "From your doctor" section. Covers FR-31, FR-32, FR-33, FR-34, FR-35. The `care` module owns `notes`, `medicines`, `medicine_intakes`, `day_plans`, `plan_items` and `treatments_given` (AR8). Multi-row changes are single SQL functions: `change_medicine`, `stop_medicine` and `publish_day_plan` (AR14). Admin reads all clinical records and a Coordinator reads Shared notes only, per the PRD role table and the owner's decision (AR10). Medicine dates are dates in the clinic's zone. The app records and alerts; it never advises (BR-06).
+The Doctor records findings, notes and medicines. The coordinator builds, copies and publishes the Day Plan and records treatments given. The patient sees the schedule, meals and medicines, ticks medicines taken, and reads what the Doctor shares in a "From your doctor" section. Covers FR-31, FR-32, FR-33, FR-34, FR-35. The `care` module owns `notes`, `note_history`, `medicines`, `medicine_intakes`, `day_plans`, `plan_items` and `treatments_given` (AR8). Multi-row changes are single SQL functions: `change_medicine`, `stop_medicine` and `publish_day_plan` (AR14). Admin reads all clinical records and a Coordinator reads Shared notes only, per the PRD role table and the owner's decision (AR10). Dates for plans, medicines and ticks use the clinic's zone while the patient is in Arrival or Care and the patient's own zone in Continuity. The app records and alerts; it never advises (BR-06).
 
 ### Story 5.1: Doctor's findings and notes
 
@@ -1385,8 +1448,9 @@ So that the clinical record is complete and the patient sees only what I choose 
 
 **Given** the migrations
 **When** this story is applied
-**Then** a `notes` table exists, owned by the `care` module, with `clinic_id`, the episode, a kind (finding or note), the text, the author, the time, `visibility` of `shared` or `staff_only`, a version and an edit history, with row-level security (AR3, AR8, AR10)
-**And** pgTAP tests, generated from the capability matrix, prove that only a Doctor writes, an Admin reads all notes, a Coordinator reads only `shared` notes, a Patient reads only `shared` notes of their own open episode, and nobody reads another clinic's notes (FR-31, FR-3, FR-5, FR-4)
+**Then** a `notes` table exists, owned by the `care` module, with `clinic_id`, the episode, a kind (finding or note), the text, the author, the time, `visibility` of `shared` or `staff_only` and a version, with row-level security (AR3, AR8, AR10)
+**And** earlier versions are kept in a separate `note_history` table that only Doctors and Admins can read, so a patient or Coordinator never sees an earlier text or visibility (FR-31, AR10)
+**And** pgTAP tests, generated from the capability matrix, prove that only a Doctor writes, an Admin reads all notes, a Coordinator reads only `shared` notes, a Patient reads only `shared` notes of their own episodes, nobody reads another clinic's notes, and a note changed from Shared to Staff-only disappears for the patient with no trace in history they can read (FR-31, FR-3, FR-5, FR-4)
 
 **Given** the Care tab
 **When** a Doctor adds a finding or note
@@ -1394,7 +1458,7 @@ So that the clinical record is complete and the patient sees only what I choose 
 
 **Given** a saved note
 **When** the Doctor edits it or changes its visibility
-**Then** the previous text and visibility are kept in its history, a change from Staff-only to Shared or back asks for confirmation naming the note, and a conflicting edit is refused with `conflict` (FR-31, AR7, UX-DR26)
+**Then** the previous version goes to `note_history`, a change of visibility in either direction asks for confirmation naming the note, and a conflicting edit is refused with `conflict` (FR-31, AR7, UX-DR26)
 
 **Given** a Coordinator
 **When** they open the Care tab
@@ -1403,7 +1467,7 @@ So that the clinical record is complete and the patient sees only what I choose 
 ### Story 5.2: Prescribe, change and stop medicines
 
 As a doctor,
-I want to record the medicines I prescribe, change a dose and stop a medicine without losing the history,
+I want to record the medicines I prescribe, change a dose or duration and stop a medicine without losing the history,
 So that the patient sees the current course and the clinic keeps the record.
 
 **Acceptance Criteria:**
@@ -1411,25 +1475,25 @@ So that the patient sees the current course and the clinic keeps the record.
 **Given** the migrations
 **When** this story is applied
 **Then** a `medicines` table exists, owned by the `care` module, with `clinic_id`, the episode, a lineage id shared by every version of the same medicine, name, dose, a structured schedule of daily slots (morning, midday, evening, night, each with an optional time), start date, duration in days, end date, prescriber, status (current, changed, stopped) and a version, with row-level security and pgTAP tests (AR3, AR8, AR18)
-**And** only a Doctor writes, a Coordinator and Admin read, and a Patient reads only their own open episode's medicines (FR-32, FR-5, AR10)
+**And** only a Doctor writes, a Coordinator and Admin read, and a Patient reads only their own medicines (FR-32, FR-5, AR10)
 
 **Given** the Care tab
 **When** a Doctor adds a medicine
-**Then** name, dose, at least one slot, start date and duration are required with specific messages, and the end date is calculated in the clinic's zone (FR-32)
+**Then** name, dose, at least one slot, start date and duration are required with specific messages, and the end date is the start date plus the duration minus one day (inclusive), unit-tested (FR-32)
 
 **Given** a current medicine
-**When** the Doctor changes its dose or schedule
-**Then** `change_medicine(medicine, expected_version, new values)` ends the current row and creates the next version in one transaction, keeping the lineage id, so the earlier dose stays in history; a change on the start day replaces the row while still keeping it in history; and an older expected version is refused with `conflict` (FR-32, FR-39, AR14, AR7)
+**When** the Doctor changes its dose, schedule or duration
+**Then** `change_medicine(medicine, expected_version, new values)` ends the current version the day before the change and starts the next version on the change day in one transaction, keeping the lineage id; a change on the start day keeps the old version in history with no days of its own; a change to a medicine that has not started yet replaces it in place, keeping history; an older expected version is refused with `conflict` (FR-32, FR-39, AR14, AR7)
 
 **Given** a current medicine
 **When** the Doctor stops it
-**Then** `stop_medicine(medicine, expected_version)` sets status stopped and the end date to today, and it leaves the current course (FR-32)
+**Then** `stop_medicine(medicine, expected_version)` sets status stopped with the end date today, or removes it from the course if it has not started, and it leaves the current course (FR-32)
 
-**Given** a medicine whose duration has passed
+**Given** a medicine whose end date has passed
 **When** the lists are shown
-**Then** it leaves the current course and appears under earlier medicines (FR-32)
+**Then** it appears under earlier medicines (FR-32)
 
-### Story 5.3: Build a Day Plan and the Plans screen
+### Story 5.3: Build a Day Plan
 
 As a coordinator,
 I want to build a day's plan of treatments and meals for a patient, with their medicines included automatically,
@@ -1440,23 +1504,35 @@ So that the patient will know what happens tomorrow.
 **Given** the migrations
 **When** this story is applied
 **Then** `day_plans` and `plan_items` tables exist, owned by the `care` module, with `clinic_id`, one plan per episode per date, and for each plan a published snapshot and a draft revision with a version, with row-level security and pgTAP tests (AR3, AR8, AR18)
-**And** item kinds are therapy, meal, review and other; medicine lines are not typed by Staff but shown read-only from the patient's current `medicines` for that date, so a plan can never show a medicine the Doctor did not prescribe (FR-33, FR-3)
-**And** a Patient can never read a draft revision and reads only the published snapshot of their own open episode (FR-5, AR10)
+**And** item kinds are therapy, meal, review and other; medicine lines are not typed by Staff but shown read-only from the patient's medicines in effect on that plan's date, in draft and published views alike, so a plan can never show a medicine the Doctor did not prescribe (FR-33, FR-3)
+**And** a Patient never reads a draft revision and reads only published snapshots of their own open episode (FR-5, AR10)
 
 **Given** the Care tab
 **When** Staff choose a date and add items
-**Then** items group under Morning, Midday and Evening and can be edited, reordered and deleted in the draft, which shows a Draft badge with the time saved, and the current stay for that date is shown read-only (FR-33, UX-DR16, FR-27)
+**Then** items group under Morning, Midday and Evening and can be edited, reordered and deleted in the draft, which shows a Draft badge with the time saved; the stay in effect that date is shown read-only, and a date with no stay for the episode shows a warning (FR-33, UX-DR16, FR-27)
 
 **Given** two staff edit the same draft
 **When** the second saves from an older version
 **Then** the save is refused with `conflict` and their changes are kept on screen (AR7)
 
-**Given** the Plans screen, which this story adds to the Coordinator's navigation
-**When** it opens
-**Then** it lists patients in Care, and patients in Arrival who arrive by tomorrow, with tomorrow's plan status (Not started, Draft, Published), where "tomorrow" is in the clinic's zone (FR-33, UX-DR13)
-**And** Today shows the number of plans for tomorrow not yet published (FR-9)
+### Story 5.4: The Plans screen and Today's count
 
-### Story 5.4: Copy yesterday, publish and unpublish
+As a coordinator,
+I want one screen that shows which patients still need tomorrow's plan,
+So that nobody is left without a published plan.
+
+**Acceptance Criteria:**
+
+**Given** the Plans screen, which this story adds to the navigation for Coordinators, Doctors and Admins
+**When** it opens
+**Then** it lists patients in Care, and patients in Arrival who arrive by tomorrow, with tomorrow's plan status (Not started, Draft, Published), where "tomorrow" is in the clinic's zone, and tapping a patient opens that plan (FR-33, UX-DR13)
+
+**Given** Today
+**When** it loads
+**Then** it shows the number of plans for tomorrow not yet published, which opens the Plans screen (FR-9)
+**And** the screen works the same on phone and laptop and passes the keyboard checks (NFR2, UX-DR23)
+
+### Story 5.5: Copy yesterday, publish and unpublish
 
 As a coordinator,
 I want to copy yesterday's plan, publish tomorrow's in one step and take back a plan published by mistake,
@@ -1466,28 +1542,28 @@ So that a routine day takes a minute, not twenty, and mistakes can be corrected.
 
 **Given** a plan exists for the previous date
 **When** Staff choose Copy yesterday on a new date
-**Then** the previous day's therapy, meal, review and other items are copied into the draft for the chosen date, and medicine lines come from the current medicines for the new date, never from yesterday's copy (FR-33)
-**And** when no plan exists for the previous date the action is disabled with "No plan for Wed 11 Nov", and copying onto a date with a plan asks for confirmation naming what will be replaced (UX-DR26)
+**Then** the previous day's published snapshot, or its draft if it was never published, is copied into the draft for the chosen date (therapy, meal, review and other items), and medicine lines follow the new date's medicines (FR-33)
+**And** with no plan for the previous date the action is disabled with "No plan for Wed 11 Nov", and copying onto a date with a plan asks for confirmation naming what will be replaced (UX-DR26)
 
 **Given** a draft
 **When** Staff choose Publish to patient and confirm the patient name and date
 **Then** `publish_day_plan(plan, expected_version)` copies the draft into the published snapshot, records the time and raises the patient notification in one transaction, and the badge reads "Published at 17:42" (FR-33, AR14, UX-DR16)
-**And** an empty plan cannot be published, and a date in the past asks for confirmation (FR-33)
+**And** a plan with no therapy, meal, review or other item cannot be published, whatever medicines it shows, and a date in the past asks for confirmation (FR-33)
 
 **Given** a published plan
 **When** Staff edit it
-**Then** the edits go to the draft revision and the patient keeps seeing the published snapshot until it is published again, when one notification "Your plan for Thursday 12 November was updated." is sent (FR-33, AR10)
+**Then** edits go to the draft revision and the patient keeps seeing the published snapshot until it is published again, when one notification "Your plan for Thursday 12 November was updated." is sent (FR-33, AR10)
 
 **Given** Publish is submitted twice for the same draft version
 **When** the second request arrives
-**Then** nothing new happens and the screen says "Already published."; a republish after real edits is not blocked (FR-33, AR7, NFR7)
+**Then** nothing new happens and the screen says "Already published."; a publish after real edits, or after an unpublish, is not blocked (FR-33, AR7, NFR7)
 
 **Given** a plan published by mistake
 **When** Staff choose Unpublish and confirm naming the patient and date
 **Then** the patient no longer sees it and is notified "Your plan for Thursday was withdrawn. Your coordinator will publish a new one." (FR-33)
 **And** a Patient cannot call `publish_day_plan`, proven by pgTAP (FR-3, AR17)
 
-### Story 5.5: Record treatments given
+### Story 5.6: Record treatments given
 
 As a coordinator,
 I want to record the treatments actually given each day,
@@ -1497,18 +1573,18 @@ So that the record shows what happened as well as what was planned.
 
 **Given** the migrations
 **When** this story is applied
-**Then** a `treatments_given` table exists, owned by the `care` module, with `clinic_id`, the episode, the date, an optional link to the planned item, treatment, therapist name, duration in minutes and notes, with row-level security making the whole table staff-only, proven by pgTAP that a Patient reads no row (AR3, AR8, AR18, FR-5)
+**Then** a `treatments_given` table exists, owned by the `care` module, with `clinic_id`, the episode, the date, an optional link to the planned item that is cleared (not blocked) if that item is deleted, treatment, therapist name, duration in minutes and notes, at most one record per planned item, with row-level security making the whole table staff-only, proven by pgTAP that a Patient reads no row (AR3, AR8, AR18, FR-5)
+**And** this story extends `patient_has_records` to count treatments given (AR26)
 
 **Given** a published Day Plan
 **When** Staff open it on or after the day
-**Then** each planned therapy offers "Record as given", prefilled and editable, an unplanned treatment can be added, and planned and given are shown side by side (FR-34)
-**And** "Record as given" submitted twice creates one record, through an idempotency key (AR7)
+**Then** each planned therapy offers "Record as given", prefilled and editable, an unplanned treatment can be added, planned and given are shown side by side, and a second record for the same planned item is refused with a message naming who recorded it (FR-34, AR7)
 
 **Given** a record
 **When** it is saved or corrected
 **Then** duration must be more than zero ("Enter how many minutes the treatment took."), and a correction keeps the earlier values in history (FR-34)
 
-### Story 5.6: The patient's Plan tab and "From your doctor"
+### Story 5.7: The patient's Plan tab and "From your doctor"
 
 As a patient,
 I want to see my schedule, meals and current medicines for the day, and what my doctor has shared with me,
@@ -1518,8 +1594,8 @@ So that I know what to expect and what my doctor told me without asking anyone.
 
 **Given** a published plan for the patient's open episode
 **When** the patient opens Plan
-**Then** the day view shows the date, the schedule grouped Morning, Midday and Evening, the meals and the current medicines by slot, at 18px, with times in the clinic's local time labelled with the city (FR-35, UX-DR2, UX-DR20)
-**And** a date switcher moves between days that have a published plan
+**Then** the day view shows the date, the schedule grouped Morning, Midday and Evening, the meals and the medicines by slot, at 18px, with times in the patient's zone and the clinic's city time in brackets (FR-35, UX-DR2, UX-DR20)
+**And** a date switcher moves between days that have a published plan, and during Care the Home today card shows today's published plan summary (FR-12)
 
 **Given** no published plan for a date
 **When** the patient opens it
@@ -1531,14 +1607,14 @@ So that I know what to expect and what my doctor told me without asking anyone.
 
 **Given** the "From your doctor" section below the day view
 **When** the Doctor has shared notes or changed a medicine
-**Then** it lists shared notes and medicine changes newest first, with the date and the doctor's name, and never a Staff-only note; Epic 8 adds shared assessment outcomes to the same section (FR-31, FR-5)
+**Then** it lists shared notes and medicine changes from all the patient's visits, newest first, each with the date, the doctor's name and the visit, and never a Staff-only note; Epic 8 adds shared assessment outcomes to the same section (FR-31, FR-5)
 **And** a trigger notifies the patient "Your doctor shared a note with you." when a note becomes Shared, with no note text in the notification or email (FR-31, AR12)
 
 **Given** the footer
 **When** Plan is shown
 **Then** it shows the clinic phone and the emergency line, nothing explains what a medicine or answer means medically, the automated accessibility check passes, and an end-to-end test proves Patient A never sees Patient B's plan or notes (UX-DR22, BR-06, FR-5)
 
-### Story 5.7: Tick medicines as taken
+### Story 5.8: Tick medicines as taken
 
 As a patient,
 I want to mark each dose as taken,
@@ -1549,7 +1625,7 @@ So that the clinic knows I followed my plan and I do not lose track.
 **Given** the migrations
 **When** this story is applied
 **Then** a `medicine_intakes` table exists, owned by the `care` module, with `clinic_id`, the medicine lineage, the local date, the slot, the time taken and the source (patient or staff), unique on lineage, date and slot, with row-level security and pgTAP tests (AR3, AR8, AR18)
-**And** patients record and undo intakes only through `record_intake` and `undo_intake`, which allow only today's date in the clinic's zone, current medicines of their own open episode and, for undo, their own entry within 10 minutes (FR-35, FR-5, AR14)
+**And** patients record and undo intakes only through `record_intake` and `undo_intake`, which allow only slots in the current version's schedule, current medicines of their own open episode, today's local date (and, for the night slot, the previous date until 04:00), and, for undo, their own entry within 10 minutes (FR-35, FR-5, AR14)
 
 **Given** the day view
 **When** the patient taps "Taken" on a dose
@@ -1569,9 +1645,35 @@ So that the clinic knows I followed my plan and I do not lose track.
 
 ## Epic 6: Check-in and doctor review
 
-The patient answers a daily check-in. The Doctor reviews check-ins flagged first, adds notes, changes medicines and marks them reviewed, and can edit the check-in questions and flag rules. Covers FR-36, FR-37, FR-38, FR-39 and the Doctor part of FR-8. `check_ins` is one table owned by `care`, created only by the scheduler and answered only through `submit_check_in`; flags live in a separate staff-only table written only by the evaluation function (AR13, AR14). The app records and alerts. It never interprets answers medically, never tells a patient they were flagged, and applies only rules the Doctor sets (BR-06).
+The patient answers a daily check-in. The Doctor reviews check-ins flagged first, adds notes, changes medicines and marks them reviewed, and can edit the check-in questions and flag rules. Covers FR-36, FR-37, FR-38, FR-39 and the Doctor part of FR-8. `check_ins` is one table owned by `care`, created only by the scheduler and answered only through `submit_check_in`; flags live in a separate staff-only table written only by the evaluation function (AR13, AR14). A daily check-in's window and local date use the clinic's zone, where the patient is staying; follow-up check-ins (Epic 9) use the patient's own zone. The app records and alerts. It never interprets answers medically, never tells a patient they were flagged, and applies only rules the Doctor sets (BR-06).
 
-### Story 6.1: The patient's daily check-in
+### Story 6.1: Check-in records and the daily schedule
+
+As a doctor,
+I want a check-in opened for each patient in Care every day,
+So that every patient is asked, and I can see who did not answer.
+
+**Acceptance Criteria:**
+
+**Given** the migrations
+**When** this story is applied
+**Then** a `check_ins` table exists, owned by the `care` module, with `clinic_id`, the episode, a template (daily or follow_up), the questions version it uses, the local date, the zone used, opening and closing times, answers, status (open, answered, not answered, withdrawn) and review fields, unique on episode, template and local date among rows not withdrawn, so changing the questions never allows a second check-in for the same day (AR13)
+**And** rows are created only by `create_due_check_in`, a scheduled function with no client parameters that `authenticated` cannot call, proven by pgTAP (AR13, AR17)
+
+**Given** an episode in Care whose patient's access is enabled
+**When** the hourly job runs after 06:00 in the clinic's zone
+**Then** one daily check-in is created for that date, closing at the end of that day; an episode that entered Care after 18:00 gets its first check-in the next day `[ASSUMPTION: 06:00 opening, 18:00 cut-off, end-of-day closing, clinic time]` (FR-36, FR-10)
+
+**Given** the end of a check-in's day
+**When** the job runs
+**Then** an unanswered daily check-in becomes "not answered" (FR-37)
+
+**Given** an episode leaving Care, being closed, or a patient being removed or disabled
+**When** that happens
+**Then** this story extends `episode_closing_cleanup` and `patient_removal_cleanup` to withdraw open daily check-ins, and `patient_has_records` to count answered check-ins (AR26)
+**And** a unit test covers a patient whose home zone differs from the clinic's near midnight, proving one check-in per clinic day
+
+### Story 6.2: The patient answers the daily check-in
 
 As a patient,
 I want to answer a short check-in about my medicines and how I feel,
@@ -1579,35 +1681,30 @@ So that my doctor knows how my treatment is going.
 
 **Acceptance Criteria:**
 
-**Given** the migrations
-**When** this story is applied
-**Then** a `check_ins` table exists, owned by the `care` module, with `clinic_id`, the episode, a template (daily or follow_up), the questions version it uses, the local date, scheduled and closing times, answers, status (open, answered, not answered, withdrawn) and review fields, with a unique key on episode, template and local date, so changing the questions never allows a second check-in for the same day (AR13)
-**And** rows are created only by `create_due_check_in`, a scheduled function with no client parameters that `authenticated` cannot call (AR13, AR17)
-
-**Given** an episode in the Care phase
-**When** the hourly job runs after 06:00 in the clinic's zone, where the patient is staying
-**Then** one daily check-in for that date is created, and none is created for an episode not in Care `[ASSUMPTION: window opens at 06:00 clinic time and closes at the end of that day]` (FR-36, FR-10)
-
 **Given** an open check-in
 **When** the patient opens Check-in
-**Then** it runs one question per screen with "Question N of M", where M is the number of questions in its version, large answer buttons and Back at every step; answers stay on the device until sent, so reopening resumes where the patient stopped (FR-36, UX-DR18)
+**Then** it runs one question per screen with "Question N of M", where M is the number of questions in its version, large answer buttons and Back at every step (FR-36, UX-DR18)
 **And** the medicines question takes Yes, Partly or No, score questions take 1 to 5 with words at each end, free text is limited to 1,000 characters with a counter, and continuing without an answer says "Choose an answer to continue." `[ASSUMPTION: answer formats and limits]` (FR-36, UX-DR21)
+
+**Given** a patient who leaves part-way
+**When** they come back on the same device and session
+**Then** they resume where they stopped; unsent answers are held only in session storage keyed to that user and are cleared on sign-out or when another account signs in, proven by a test (FR-36, AR20)
 
 **Given** the review screen
 **When** the patient taps Send
-**Then** `submit_check_in(check_in, answers, idempotency_key)` takes the episode from the caller, validates the answers against the check-in's own questions version, records them once and refuses a second submission or a check-in that is closed; patients have no direct insert or update on `check_ins`, proven by pgTAP (FR-36, AR7, AR14)
+**Then** `submit_check_in(check_in, answers, idempotency_key)` takes the episode from the caller, validates the answers against the check-in's own questions version, compares the current time with the closing time, records the answers once and refuses a second submission or a closed check-in; patients have no direct insert or update on `check_ins`, proven by pgTAP (FR-36, AR7, AR14)
 **And** the screen says "Received. Your doctor reviews check-ins each day." with the clinic phone and "For urgent help, call the clinic. In an emergency, call your local emergency number." (UX-DR22)
 
 **Given** Send while offline or a failed request
 **When** it happens
-**Then** the answers are kept and the screen says "Not sent yet. Try again when you are connected.", and retrying with the same key cannot record it twice (UX-DR21, NFR7)
+**Then** the answers are kept and the screen says "Not sent yet. Try again when you are connected.", a retry with the same key cannot record it twice, and if the check-in has closed meanwhile the patient sees "This check-in has closed. If you need help, call the clinic." and the held answers are cleared (UX-DR21, NFR7)
 
-**Given** the end of the local day
-**When** a check-in was never answered
-**Then** it becomes "not answered" and the Review Queue shows it to the Doctor as "Not answered" (FR-37)
-**And** when no check-in is open the tab says "Your next check-in opens tomorrow at 06:00 Pune time." with the time and city from settings (UX-DR21, UX-DR20)
+**Given** no check-in is open
+**When** the patient opens Check-in
+**Then** in Care they see "Your next check-in opens tomorrow at 06:00 Pune time." with time and city from settings, and in other phases a message that fits the phase (UX-DR21, UX-DR20)
+**And** during Care the Home today card shows whether today's check-in is still waiting, and the automated accessibility check passes on Check-in (FR-12, NFR8)
 
-### Story 6.2: Flag evaluation with sample rules
+### Story 6.3: Flag evaluation with sample rules
 
 As a doctor,
 I want check-ins marked by rules I set, not rules built into the app,
@@ -1617,11 +1714,11 @@ So that the clinic's judgement, not the software's, decides what needs attention
 
 **Given** the migrations
 **When** this story is applied
-**Then** a staff-only table `check_in_flags` exists, owned by the `care` module, holding for each check-in whether it is flagged, the reasons in plain words and the flag-rules version used, with row-level security so a Patient reads no row, proven by pgTAP (AR10, AR13, FR-5)
+**Then** a staff-only table `check_in_flags` exists, owned by the `care` module, holding for each check-in a status (flagged, not flagged, or rules could not be applied), the reasons in plain words, any rules skipped and the flag-rules version used, with row-level security so a Patient reads no row, proven by pgTAP (AR10, AR13, FR-5)
 
 **Given** a submitted check-in
 **When** `submit_check_in` records it
-**Then** the evaluation function runs in the same transaction against the current flag rules and writes `check_in_flags`; a rule that refers to a question the check-in does not have is skipped and noted as a reason, and an error in evaluation never blocks the patient's submission (FR-38, AR13)
+**Then** the evaluation function runs in the same transaction inside a savepoint against the current flag rules and writes `check_in_flags`; only matching rules flag; a rule naming a question the check-in does not have is recorded as skipped and does not flag; an error records the status "rules could not be applied" and never blocks the patient's submission (FR-38, AR13)
 **And** the function holds no clinical threshold of its own, so with an empty rule set nothing is flagged (FR-38, BR-06)
 
 **Given** the sample rule set from the seed
@@ -1631,12 +1728,9 @@ So that the clinic's judgement, not the software's, decides what needs attention
 **Given** a change to the rules
 **When** the next check-in is submitted
 **Then** it follows the new rules with no code change, and earlier check-ins keep the flags and rules version they were evaluated with (FR-38)
+**And** unit tests cover each answer type, an empty rule set, a rule naming a missing question, a score on the boundary and a forced evaluation error
 
-**Given** unit tests
-**When** they run for each answer type, an empty rule set, a rule naming a missing question and a score on the boundary
-**Then** every case passes (FR-38)
-
-### Story 6.3: The Doctor's Review Queue
+### Story 6.4: The Review Queue
 
 As a doctor,
 I want a queue of check-ins with the flagged ones first,
@@ -1645,9 +1739,9 @@ So that I look at the patients who need me before the rest.
 **Acceptance Criteria:**
 
 **Given** answered and not-answered check-ins
-**When** a Doctor opens Review, which this story adds to the Doctor's navigation
-**Then** the list shows flagged check-ins first, then the rest oldest first, then "Not answered" ones, each with the patient name, the check-in type and time, a "Needs review" badge with the reasons in words, and a "Sample rule" badge when the sample rules raised it (FR-37, UX-DR19)
-**And** a Doctor sees only check-ins of their own clinic, and an empty queue says "Nothing to review right now." (FR-4, UX-DR21)
+**When** a Doctor opens Review, which this story adds to the Doctor's bar and, read-only, to More for Coordinators and Admins
+**Then** the list shows first the flagged ones and those whose rules could not be applied ("Needs review: rules could not be applied"), then the rest oldest first, then "Not answered" ones; each row has the patient name, the check-in type and time, the reasons in words, and a "Sample rule" badge when the sample rules raised it; withdrawn check-ins never appear (FR-37, UX-DR19)
+**And** a Doctor sees only their own clinic's check-ins, and an empty queue says "Nothing to review right now." (FR-4, UX-DR21)
 
 **Given** a check-in is flagged on submission
 **When** it is saved
@@ -1661,7 +1755,7 @@ So that I look at the patients who need me before the rest.
 **When** the queue is shown
 **Then** the list sits at 360px beside the review pane, and on a phone each row opens the pane full screen (NFR2, UX-DR10, UX-DR24)
 
-### Story 6.4: Review a check-in
+### Story 6.5: Review a check-in
 
 As a doctor,
 I want to read a check-in, add a note, change a medicine and mark it reviewed from one screen,
@@ -1671,13 +1765,13 @@ So that I do not have to leave the queue to act.
 
 **Given** a check-in in the queue
 **When** the Doctor opens it
-**Then** the pane shows the answers in words, the flag reasons, the patient's recent notes and current medicines, and the actions Add note, Change medicine and Mark reviewed (FR-39, UX-DR19)
+**Then** the pane shows the answers in words (or "Not answered"), the flag reasons, the patient's recent notes and current medicines, and the actions Add note, Change medicine and Mark reviewed (FR-39, UX-DR19)
 
 **Given** Add note or Change medicine
 **When** the Doctor uses it
-**Then** each saves at once through its own function (the note as in Story 5.1, defaulting to Staff-only; the medicine through `change_medicine` from Story 5.2, which refuses a change based on an out-of-date version), and the pane refreshes (FR-31, FR-32, FR-39)
+**Then** each saves at once through its own function (the note as in Story 5.1, defaulting to Staff-only; the medicine through `change_medicine`, which refuses an out-of-date version), and the pane refreshes (FR-31, FR-32, FR-39)
 
-**Given** Mark reviewed
+**Given** Mark reviewed on an answered or not-answered check-in
 **When** the Doctor confirms
 **Then** `review_check_in(check_in)` locks the check-in, records who and when, and resolves the related alert in one transaction; the row leaves the queue and the count drops (FR-39, AR14)
 
@@ -1686,7 +1780,7 @@ So that I do not have to leave the queue to act.
 **Then** they see "Already reviewed by <name> at 09:12." and nothing changes; repeating Mark reviewed does nothing new (FR-39, AR7, NFR7)
 **And** a Coordinator calling `review_check_in` is refused, proven by pgTAP (FR-3, AR17)
 
-### Story 6.5: The Doctor edits check-in questions and flag rules
+### Story 6.6: The Doctor edits check-in questions and flag rules
 
 As a doctor,
 I want to set the daily and follow-up check-in questions and the flag rules for my clinic,
@@ -1695,8 +1789,8 @@ So that the check-in asks what I care about and flags what I decide.
 **Acceptance Criteria:**
 
 **Given** a Doctor
-**When** they open More, Settings, Clinical rules
-**Then** they can edit the daily questions, the follow-up questions and the flag rules through a plain form, within limits of 1 to 10 questions per set, question text up to 200 characters and up to 20 rules, each validated `[ASSUMPTION: limits]` (FR-8, UX-DR28, AR9)
+**When** they open Settings, Clinical rules
+**Then** they can edit the daily questions, the follow-up questions and the flag rules (in the rule shape from Story 1.6) through a plain form, within 1 to 10 questions per set, question text up to 200 characters and up to 20 rules `[ASSUMPTION: limits]` (FR-8, UX-DR28, AR9)
 **And** the page shows "Sample rules. Not clinical advice." while the sample set is in use
 
 **Given** the Doctor saves their own set
@@ -1705,14 +1799,13 @@ So that the check-in asks what I care about and flags what I decide.
 
 **Given** an invalid set or a save based on an older version
 **When** the Doctor saves
-**Then** an invalid set (no questions, a rule naming a missing question) is refused with what to fix, a conflicting save is refused with `conflict`, and the input is kept (FR-8, AR7, UX-DR21)
+**Then** an invalid set is refused with what to fix (for example no questions, or removing a question that a current flag rule uses unless the rule is changed in the same save), a conflicting save is refused with `conflict`, and the input is kept (FR-8, AR7, UX-DR21)
 
-**Given** a Coordinator
+**Given** a Coordinator or Admin
 **When** they open Clinical rules
 **Then** they see the questions and rules read-only, with no save control, and a direct write is refused by policy (FR-8, FR-3)
-**And** an Admin does not see the screen and cannot write, per the PRD role table (FR-8, AR10)
 
-### Story 6.6: Walk the check-in and review journey
+### Story 6.7: Walk the check-in and review journey
 
 As a product owner,
 I want to walk Dr. A's morning review from the patient's check-in to the reviewed note in one repeatable run,
@@ -1723,7 +1816,7 @@ So that the whole care loop is proven working.
 **Given** a clean demo database
 **When** the end-to-end test for UJ-3 runs
 **Then** the hourly job is run on demand and opens a check-in, a patient in Care answers "No" to medicines, the Doctor's Today shows the alert, the Review Queue lists it first with its reason, the Doctor adds a Shared note, changes a medicine and marks it reviewed, and the patient sees the note and the changed medicine under "From your doctor" (UJ-3, FR-36 to FR-39)
-**And** the same run confirms the patient never sees a flag and a Coordinator cannot review (BR-06, FR-3)
+**And** the run also covers the UJ-3 edge case: the Doctor edits a flag rule in Clinical rules and the next check-in is flagged by the new rule, while the patient never sees a flag and a Coordinator cannot review (BR-06, FR-3, FR-38)
 
 **Given** the run
 **When** it completes
@@ -1736,7 +1829,7 @@ So that the whole care loop is proven working.
 
 ## Epic 7: Documents
 
-Staff and patients add and view documents safely, with passport scans, medical records and the patient's photo stored privately, shared or staff-only, several files at once, and phone photos accepted. Covers FR-17 and FR-18, and the optional photo of FR-13. The `documents` module owns `documents`; documents attach only to a saved patient, never to an onboarding draft (AR8, AR15). Uploads go through the user's own session under storage policies, never the service key. Stories use the findings recorded in `docs/spikes/` by Story 1.12 for the photo conversion approach and the oldest phone tested.
+Staff and patients add and view documents safely, with passport scans, medical records and the patient's photo stored privately, shared or staff-only, several files at once, and phone photos accepted. Covers FR-17 and FR-18, and the optional photo of FR-13. The `documents` module owns `documents`; documents attach only to a saved patient, never to an onboarding draft (AR8, AR15). Uploads go through the user's own session under storage policies, never the service key; only the hourly clean-up of abandoned uploads uses `lib/privileged` (AR6). A patient's own uploads are always Shared, so "Staff-only" always means hidden from the patient, as the PRD states (FR-18). Stories use the findings recorded in `docs/spikes/` by Story 1.13 for the photo conversion approach and the oldest phone tested.
 
 ### Story 7.1: Document storage and access rules
 
@@ -1748,21 +1841,30 @@ So that passport scans and medical records are protected before any screen uses 
 
 **Given** the migrations
 **When** this story is applied
-**Then** a `documents` table exists, owned by the `documents` module, with `clinic_id`, the patient, an optional episode, kind (passport, medical record, letter, prescription, summary, photo or other), storage path, file type, size, who uploaded, a status (pending or stored), `visibility` of `shared` or `staff_only`, `deleted_at` and who removed it, with row-level security (AR3, AR8, AR10)
+**Then** a `documents` table exists, owned by the `documents` module, with `clinic_id`, the patient, an optional episode, kind (passport, medical record, letter, prescription, summary, photo or other), storage path, file type, size, who uploaded, whether a patient uploaded it, a status (pending or stored), `visibility` of `shared` or `staff_only`, `deleted_at` and who removed it, and `hidden_by_patient_at`, with row-level security (AR3, AR8, AR10)
 **And** a private bucket exists with a 15 MB size limit, allowed types PDF, JPG and PNG, and overwrite disallowed (AR15, FR-17)
 
 **Given** an upload
 **When** it starts
-**Then** a pending `documents` row is created first through `start_upload(patient, kind, visibility)`, which fixes the id, the path `<clinic_id>/<patient_id>/<episode_id or general>/<document_id>.<ext>` and the clinic from the caller's token; the storage insert policy allows a file only at the path of a pending row the caller created (AR15)
+**Then** `start_upload(patient, episode or none, kind, visibility, file type, size)` creates a pending row with a new id and the path `<clinic_id>/<patient_id>/<episode_id or general>/<document_id>.<ext>`, takes the clinic from the caller's token, refuses a size over 15 MB or a type not allowed, and for a patient caller ignores the patient and episode given and uses their own patient and open episode, with visibility always Shared; the storage insert policy allows a file only at the path of a pending row the caller created, proven by pgTAP where Patient A tries to start an upload into Patient B's record (AR15, AR14, FR-5)
 
 **Given** the file has arrived
 **When** `finish_upload(document)` runs on the server
-**Then** the file's real content type is checked, a mismatch deletes the file and the row and returns `upload_rejected`, and a match marks the row stored (AR15)
-**And** a daily job deletes pending rows and their files older than 30 minutes, so no orphan file remains
+**Then** it requires the stored object to exist, checks the file's real content type, deletes the file and the row on a mismatch and returns `upload_rejected`, or marks the row stored; calling it again on a stored row returns success without change (AR15)
+**And** a retry of a failed upload starts a new upload with a new id
+
+**Given** pending rows
+**When** lists and download links are built
+**Then** only stored rows are ever listed or linkable (AR15)
+
+**Given** an abandoned upload
+**When** the hourly clean-up runs through the signed jobs route in `lib/privileged`
+**Then** it removes pending rows older than 30 minutes and their files, skipping any whose file arrived in the last 30 minutes (AR15, AR6)
 
 **Given** the isolation suite
 **When** it runs for the table and the bucket
 **Then** it proves Patient A cannot read or write Patient B's rows or files, Clinic X cannot reach Clinic Y's, a Patient cannot read a `staff_only` document, and a guessed path grants nothing (FR-4, FR-5, AR18)
+**And** this story extends `patient_has_records` to count stored documents (AR26)
 
 ### Story 7.2: Staff upload documents
 
@@ -1778,7 +1880,7 @@ So that the patient's files are in one place and the private ones stay private.
 
 **Given** several files
 **When** they upload
-**Then** each shows its own progress and result in words, a failure of one leaves the others stored, and a file that fails can be retried on its own (FR-17, UX-DR15)
+**Then** each shows its own progress and result in words, a failure of one leaves the others stored, and a failed file can be retried on its own (FR-17, UX-DR15)
 
 **Given** a file over 15 MB or of another type
 **When** it is chosen or rejected after upload
@@ -1800,7 +1902,7 @@ So that I can read it without the file being open to anyone else.
 
 **Acceptance Criteria:**
 
-**Given** a document the signed-in person may see
+**Given** a stored document the signed-in person may see
 **When** they tap its name
 **Then** a download link is created at that moment, works for about 60 seconds and then stops, and the file is served with `nosniff` and as an attachment (AR15)
 
@@ -1830,7 +1932,7 @@ So that I do not need a scanner.
 
 **Given** an iPhone photo in HEIC format
 **When** it is chosen
-**Then** the browser converts it to JPEG before upload, showing "Preparing photo…", using the approach recorded in `docs/spikes/` by Story 1.12, and only the JPEG is stored (AR15, UX-DR15)
+**Then** the browser converts it to JPEG before upload, showing "Preparing photo…", using the approach recorded in `docs/spikes/` by Story 1.13, and only the JPEG is stored (AR15, UX-DR15)
 
 **Given** any photo
 **When** it is prepared for upload
@@ -1854,16 +1956,16 @@ So that my records are in one place and the clinic has what it needs.
 
 **Given** a signed-in patient
 **When** they open Documents
-**Then** they see Shared documents of their own record and every document they uploaded themselves, each with name, kind and date, and never a Staff-only document Staff added or another patient's (FR-18, FR-5)
+**Then** they see Shared documents of their own record from every visit, including those they uploaded, each with name, kind, date and visit, and never a Staff-only document or another patient's (FR-18, FR-5)
 **And** with none, the screen says "No documents yet. Your clinic will add documents here. You can add your own." (UX-DR21)
 
 **Given** the patient adds documents
 **When** they choose files or take photos
-**Then** the upload works as in Stories 7.2 and 7.4 with 56px targets and 18px text, and Staff see the files labelled "Added by patient" (FR-17, UX-DR2)
+**Then** the upload works as in Stories 7.2 and 7.4 with 56px targets and 18px text, the files are stored as Shared, and Staff see them labelled "Added by patient" (FR-17, UX-DR2)
 
 **Given** a document the patient uploaded
 **When** they remove it and confirm, the confirmation naming the file
-**Then** `remove_own_document(document)` hides it from the patient only, Staff still see it marked "Removed by patient", and the patient has no direct update on `documents`, proven by pgTAP that a patient cannot change visibility, path or kind (FR-17, FR-5, AR14)
+**Then** `remove_own_document(document)` sets `hidden_by_patient_at` so it is hidden from the patient only, Staff still see it marked "Removed by patient", and the patient has no direct update on `documents`, proven by pgTAP that a patient cannot change visibility, path or kind (FR-17, FR-5, AR14)
 **And** a patient cannot remove a document Staff added (FR-5)
 
 ### Story 7.6: Manage documents, add them after onboarding, and the patient photo
@@ -1877,7 +1979,7 @@ So that the record is correct and complete without extra steps.
 **Given** a document Staff added
 **When** Staff change its visibility
 **Then** the change is stated in words and the patient's view updates; changing from Staff-only to Shared asks for confirmation naming the file (FR-18, UX-DR8, UX-DR26)
-**And** a document the patient uploaded always stays visible to that patient, whatever its visibility (FR-18)
+**And** a document a patient uploaded stays Shared and its visibility cannot be changed, so "Staff-only" always means hidden from the patient (FR-18)
 
 **Given** a document added by mistake
 **When** Staff remove it and confirm naming the file
@@ -1889,8 +1991,7 @@ So that the record is correct and complete without extra steps.
 
 **Given** a document of kind photo
 **When** Staff choose "Use as profile photo"
-**Then** it shows on the patient's Overview to Staff, never shared with other patients (FR-13)
-**And** a returning patient's documents from earlier episodes remain in the tab (FR-11, FR-18)
+**Then** it shows on the patient's Overview to Staff only, and if that document is later removed the profile photo is cleared (FR-13)
 
 ### Story 7.7: Walk the documents journey
 
@@ -1908,15 +2009,28 @@ So that documents are proven safe, not assumed.
 **Given** the run
 **When** it completes
 **Then** the isolation suite passes for the documents table and bucket, including a guessed path and a demoted user's old token, and the automated accessibility check passes on Documents (FR-4, FR-5, FR-6, AR18, NFR8)
-**And** a demo script is saved in `docs/demo/documents.md`
+**And** a demo script is saved in `docs/demo/documents.md`, followed by Ravi with a real iPhone photo and an Android photo, any failing step recorded as a defect (FR-17, NFR2)
 
-**Given** the demo script
-**When** Ravi follows it with a real iPhone photo and an Android photo
-**Then** every step works, and any step that does not is recorded as a defect before the next epic starts (FR-17, NFR2)
+### Story 7.8: Walk the returning-patient journey
+
+As a product owner,
+I want to walk Marc's return visit in one repeatable run,
+So that the fifth journey is proven and nothing has to be entered twice.
+
+**Acceptance Criteria:**
+
+**Given** a clean demo database with Marc, a patient whose first visit is in Continuity with documents and shared notes
+**When** the end-to-end test for UJ-5 runs
+**Then** the coordinator finds Marc once in search, closes the first visit, starts a new episode at Assessment (Enquiry not offered), records consent again because the clinic's wording changed in the seed, and Marc's details and documents carry over without re-entry (UJ-5, FR-11, FR-16, FR-18)
+**And** Marc signs in and sees the journey bar for the new visit, his earlier documents and earlier shared notes labelled by visit, and nothing from the closed visit's plan or check-ins (FR-5, FR-12)
+
+**Given** the run
+**When** it completes
+**Then** the isolation suite passes and a demo script is saved in `docs/demo/returning-patient.md` (FR-6)
 
 ## Epic 8: Before arrival: enquiry, assessment, planning
 
-Staff log the enquiry and quotations, the Doctor logs the assessment, and staff record the programme and payments, so the patient's history is complete from the first contact. Covers FR-20, FR-21, FR-22, FR-23, FR-24. The `enquiry` module owns `enquiries` and `quotations`, `assessment` owns `assessments`, `planning` owns `programmes`, `programme_events` and `payments` (AR8). Per the PRD role table: Coordinators and Admins write enquiries, quotations, programmes and payments and Doctors read them; only Doctors write assessments; Admins read everything (AR10). First contact stays on WhatsApp, email and phone; the app records the outcome and lineage (BR-01). Enquiries, quotations, programmes and payments are staff-only in the prototype; only shared assessment outcomes reach the patient. Known limit: an enquiry is logged against a created patient, so a lead with no email cannot be logged until onboarded (the BRD's lead list, FR-ENQ-04, is out of scope).
+Staff log the enquiry and quotations, the Doctor logs the assessment, and staff record the programme and payments, so the patient's history is complete from the first contact. Covers FR-20, FR-21, FR-22, FR-23, FR-24. The `enquiry` module owns `enquiries` and `quotations`, `assessment` owns `assessments` and `assessment_history`, `planning` owns `programmes`, `programme_events` and `payments` (AR8). Per the PRD role table: Coordinators and Admins write enquiries, quotations, programmes and payments and Doctors read them; only Doctors write assessments; Admins read everything (AR10). Changes that touch both quotations and programmes are single SQL functions (AR14). First contact stays on WhatsApp, email and phone; the app records the outcome and lineage (BR-01). Enquiries, quotations, programmes and payments are staff-only in the prototype; only shared assessment outcomes reach the patient. Each story here extends `patient_has_records` with its table (AR26). Known limit: an enquiry is logged against a created patient, so a lead with no email cannot be logged until onboarded (the BRD's lead list, FR-ENQ-04, is out of scope).
 
 ### Story 8.1: Log an enquiry
 
@@ -1949,17 +2063,18 @@ So that what was offered and accepted is on the record.
 
 **Given** the migrations
 **When** this story is applied
-**Then** a `quotations` table exists, owned by the `enquiry` module, with `clinic_id`, the episode, a version, date sent, amount in minor units, currency, validity date and status (sent, accepted, revised or lapsed), with row-level security and pgTAP tests for the same roles as Story 8.1 (AR3, AR8, AR18)
+**Then** a `quotations` table exists, owned by the `enquiry` module, with `clinic_id`, the episode, a version, date sent, amount in minor units, currency, validity date, an optional linked document and status (sent, accepted, revised or lapsed), with row-level security and pgTAP tests for the same roles as Story 8.1 (AR3, AR8, AR18)
 **And** `add_quotation(episode, …)` assigns the next version inside the database under a lock, so two staff adding at once get versions 2 and 3, never an error (FR-21, AR14)
 
 **Given** the Quotation section
 **When** Staff add a quotation
 **Then** an amount not greater than zero is refused with "Enter an amount greater than zero.", a validity date not after the sent date is refused with a message, and amounts are stored in minor units and displayed with the currency's decimal places through `lib/money`, tested for a two-decimal and a zero-decimal currency (FR-21)
+**And** a linked document must belong to the same patient, and the link is hidden once that document is removed (FR-18)
 
 **Given** quotation statuses
-**When** they change
-**Then** accepting one marks the episode's other quotations revised so only one is accepted; an accepted quotation can be un-accepted only with a confirmation that also unlinks it from any programme; and a quotation past its validity date shows as lapsed (FR-21, UX-DR26)
-**And** an existing document can optionally be linked to a quotation (FR-21, FR-18)
+**When** Staff accept one
+**Then** `accept_quotation(quotation, expected_status)` locks the episode's quotations, marks the others revised so only one is accepted, and refuses with `conflict` if another user accepted one meanwhile (FR-21, AR7)
+**And** only a quotation that is still "sent" becomes "lapsed" once its validity date passes; an accepted one never lapses
 
 ### Story 8.3: Log an assessment
 
@@ -1971,16 +2086,16 @@ So that the outcome is recorded wherever the assessment took place.
 
 **Given** the migrations
 **When** this story is applied
-**Then** an `assessments` table exists, owned by the `assessment` module, with `clinic_id`, the episode, date, method (in person, WhatsApp call, phone, video or email), the doctor, findings, outcome and `visibility` of `shared` or `staff_only`, with row-level security where only a Doctor writes, Admins read all, Coordinators read `shared` ones, and a Patient has no direct read on the table at all (AR3, AR8, AR10, FR-22)
+**Then** an `assessments` table exists, owned by the `assessment` module, with `clinic_id`, the episode, date, method (in person, WhatsApp call, phone, video or email), the doctor, findings, outcome, `visibility` of `shared` or `staff_only` and a version, with earlier versions in `assessment_history` readable by Doctors and Admins only; row-level security lets only a Doctor write, Admins read all, Coordinators read `shared` ones, and a Patient has no direct read on either table (AR3, AR8, AR10, FR-22)
 
 **Given** the Before arrival tab
-**When** a Doctor adds an assessment
-**Then** date, method, findings and outcome are required, the content is free text because structured fields wait for the Doctor's input, and the visibility toggle defaults to Staff-only with the choice in words; one setting covers the whole assessment (FR-22, UX-DR8)
+**When** a Doctor adds or edits an assessment
+**Then** date, method, findings and outcome are required, the content is free text because structured fields wait for the Doctor's input, the visibility toggle defaults to Staff-only with the choice in words and covers the whole assessment, a change of visibility asks for confirmation, and a conflicting edit is refused with `conflict` (FR-22, UX-DR8, AR7)
 **And** the app does not change how the assessment is done, offering no scheduling or interpretation (FR-22, BR-06)
 
 **Given** an assessment marked Shared
 **When** the patient opens Plan
-**Then** the "From your doctor" section shows its date, method and outcome, read through `my_shared_assessments()`, a definer function with a stated reason that returns only those three fields of the caller's own Shared assessments and never the findings, proven by pgTAP that a patient can never obtain the findings (FR-22, FR-5, AR17)
+**Then** the "From your doctor" section shows its date, method and outcome with its visit, read through `my_shared_assessments()`, a definer function with a stated reason that returns only those fields of the caller's own Shared assessments and never the findings, proven by pgTAP that a patient can never obtain the findings (FR-22, FR-5, AR17)
 
 **Given** an assessment saved on an episode in the Assessment phase
 **When** the screen confirms
@@ -1996,15 +2111,19 @@ So that everyone knows what was settled and how it changed.
 
 **Given** the migrations
 **When** this story is applied
-**Then** `programmes` and `programme_events` tables exist, owned by the `planning` module, with `clinic_id`, the episode, programme name, duration in days, treatments, diet approach, approximate cost in minor units, currency, status (provisional, confirmed, refined on arrival) and an optional accepted quotation; one programme per episode; row-level security and pgTAP tests proving Coordinators and Admins write, Doctors read and a Patient reads nothing (AR3, AR8, AR10, AR18, FR-23)
+**Then** `programmes` and `programme_events` tables exist, owned by the `planning` module, with `clinic_id`, the episode, programme name, duration in days, treatments, diet approach, approximate cost in minor units, currency, status (provisional, confirmed, refined on arrival), an optional accepted quotation and a version; one programme per episode; row-level security and pgTAP tests proving Coordinators and Admins write, Doctors read and a Patient reads nothing (AR3, AR8, AR10, AR18, FR-23)
 
-**Given** the Before arrival tab
-**When** Staff record a programme
-**Then** a linked quotation must belong to the same episode and be accepted, otherwise the save is refused with a message; the approximate cost is labelled "Approximate" (FR-23, BR-05)
+**Given** any save of a programme
+**When** Staff create or change it
+**Then** it goes through `change_programme(programme, expected_version, changes, decided_by)`, which writes a `programme_events` row with the previous values and who entered it, refuses a stale version with `conflict`, and requires a linked quotation to be accepted and in the same episode; the approximate cost is labelled "Approximate" (FR-23, BR-05, AR14)
 
 **Given** the Doctor refines the programme after the patient arrives
-**When** a Coordinator records the refinement on the Doctor's behalf, naming the Doctor
-**Then** `change_programme(programme, expected_version, changes, decided_by)` saves the new values and status "refined on arrival" and writes a `programme_events` row with the previous values, who entered it and which Doctor decided, in one transaction, and the change is allowed only once the episode has reached the Arrival phase (FR-23, BR-05, AR14)
+**When** a Coordinator records the refinement on the Doctor's behalf
+**Then** `decided_by` must be an active Doctor of the clinic, the status becomes "refined on arrival", and this is allowed once the episode has ever entered the Arrival phase, even if it later moved back (FR-23, BR-05)
+
+**Given** quotations and the programme
+**When** Staff un-accept the linked quotation or accept a different one
+**Then** `unaccept_quotation` or `accept_quotation` asks to relink the programme to the newly accepted quotation or unlink it, and does both changes in one transaction, so a programme is never linked to a quotation that is not accepted (FR-21, FR-23, AR14)
 
 **Given** a programme saved on an episode in the Planning phase
 **When** the screen confirms
@@ -2026,7 +2145,7 @@ So that the clinic's record of money is in one place, without taking payments in
 **Given** the Before arrival tab
 **When** Staff add a payment
 **Then** amount (greater than zero), currency and date are required with plain messages, a refund is shown as money paid back, and an idempotency key makes a double tap create one payment (FR-24, AR7)
-**And** the section shows totals per currency, and when a programme exists in the same currency, "Received 500.00 EUR of approximately 2,400.00 EUR", never mixing currencies (FR-24, FR-23)
+**And** the section shows, per currency, money received (deposits, balances and other) minus refunds, excluding removed payments, and when a programme exists in the same currency, "Received 500.00 EUR of approximately 2,400.00 EUR", never mixing currencies, unit-tested (FR-24, FR-23)
 
 **Given** a payment recorded in error
 **When** Staff remove it and confirm naming the amount and date
@@ -2043,17 +2162,16 @@ So that the record is proven complete and private.
 
 **Given** a clean demo database
 **When** the end-to-end test for the before-arrival part of UJ-6 runs
-**Then** a coordinator logs the WhatsApp enquiry and two quotation versions, a doctor logs the assessment as Shared, the coordinator records the programme linked to the accepted quotation and a deposit, and each offered phase move is confirmed so the Overview history reads in order (UJ-6, FR-20 to FR-24, FR-10)
+**Then** a coordinator logs the WhatsApp enquiry and two quotation versions, a doctor logs the assessment as Shared, the coordinator accepts a quotation, records the programme linked to it and a deposit, and each offered phase move is confirmed so the Overview history reads in order (UJ-6, FR-20 to FR-24, FR-10)
 **And** the patient signs in and sees the assessment's date, method and outcome under "From your doctor", but never its findings or anything else from this epic (FR-5)
 
 **Given** the run
 **When** it completes
-**Then** the isolation suite passes for every object added in this epic, including the `my_shared_assessments` function (FR-4, FR-5, FR-6, AR18)
-**And** a demo script is saved in `docs/demo/before-arrival.md`, followed by Ravi on a phone and a laptop with any failing step recorded as a defect (NFR2)
+**Then** the isolation suite passes for every object added in this epic, including `my_shared_assessments`, and a demo script is saved in `docs/demo/before-arrival.md`, followed by Ravi on a phone and a laptop with any failing step recorded as a defect (FR-4, FR-5, FR-6, AR18, NFR2)
 
 ## Epic 9: Continuity
 
-After departure the clinic logs departure assistance and schedules follow-up check-ins, the patient answers them and can request an extra consultation, and consultations are logged. Covers FR-40, FR-41, FR-42, FR-43, FR-44. The `continuity` module owns `departure_assistance`, `follow_up_schedules`, `consultations` and `consultation_requests`; follow-up check-ins are rows in `care`'s `check_ins`, created only by `create_due_check_in` and answered through `submit_check_in` (AR8, AR13). Check-ins are initiated by the clinic's schedule, never by the patient (BR-03). In Continuity, follow-up times are in the patient's own time zone, read at the moment each one is due.
+After departure the clinic logs departure assistance and schedules follow-up check-ins, the patient answers them and can request an extra consultation, and consultations are logged. Covers FR-40, FR-41, FR-42, FR-43, FR-44. The `continuity` module owns `departure_assistance`, `follow_up_schedules`, `consultations` and `consultation_requests`; follow-up check-ins are rows in `care`'s `check_ins`, created only by `create_due_check_in` and answered through `submit_check_in` (AR8, AR13). Check-ins are initiated by the clinic's schedule, never by the patient (BR-03). Follow-up times are in the patient's own time zone, read at the moment each one is due, with the daylight-saving rule of Story 2.9. Each story here extends `patient_has_records` with its table (AR26).
 
 ### Story 9.1: Log departure assistance
 
@@ -2085,25 +2203,26 @@ So that the clinic, not the patient, decides when to ask.
 
 **Given** the migrations
 **When** this story is applied
-**Then** a `follow_up_schedules` table exists, owned by the `continuity` module, with `clinic_id`, the episode, a list of dates or a repeat rule, a local time of day, status (active or cancelled) and a version, at most one active schedule per episode, with row-level security and pgTAP tests where only Staff write and a Patient reads nothing (AR3, AR8, AR18, FR-41, BR-03)
+**Then** a `follow_up_schedules` table exists, owned by the `continuity` module, with `clinic_id`, the episode, a list of dates or a repeat rule with a first date, a local time of day, a closing window in days, status (active or cancelled) and a version, at most one active schedule per episode, with row-level security and pgTAP tests where only Staff write and a Patient reads nothing (AR3, AR8, AR18, FR-41, BR-03)
+**And** a patient reads only their next follow-up date and time through `my_next_follow_up()`, a definer function with a stated reason, proven by pgTAP (FR-5, AR17)
 
 **Given** the After tab
 **When** Staff create or edit a schedule
-**Then** they pick future dates or "every N days for M check-ins" (N at least 1, M from 1 to 26) at a local time of day, with a preview of the dates in the patient's zone and the clinic's; past dates, zero or too many are refused with a message `[ASSUMPTION: at most 26]` (FR-41, FR-47)
+**Then** they pick dates, or "every N days for M check-ins" from a first date, at a local time of day, with a preview in the patient's zone and the clinic's; dates or times already passed in the patient's zone, N below 1, or M outside 1 to 26 are refused with a message; an edit changes only dates not yet created, keeping those already created `[ASSUMPTION: at most 26; follow-ups close after 7 days]` (FR-41, FR-47)
 **And** follow-up templates from the Doctor are not offered yet, because they wait on the Doctor's input (FR-41)
 
-**Given** an active schedule on an episode in Continuity
+**Given** an active schedule on an episode in Continuity whose patient's access is enabled
 **When** the hourly job runs
-**Then** for each date now due it calls `create_due_check_in` with the follow-up template, computing the due time in the patient's current time zone (read from the patient record at that moment, including across daylight-saving changes), creating exactly one check-in per episode and date, and raising "Your follow-up check-in is ready." with no health content (FR-41, AR11, AR12, AR13)
-**And** running the job twice creates nothing new, and the job creates nothing for an episode that is closed or not in Continuity (NFR7, FR-10)
+**Then** it calls `create_due_check_in` with the follow-up template for the latest date now due, computing the due time in the patient's current zone; any earlier dates missed while the job was not running, or that fell before the episode entered Continuity, are recorded as skipped and not created; it raises "Your follow-up check-in is ready." with no health content (FR-41, AR11, AR12, AR13)
+**And** running the job twice creates nothing new, proven by a test (NFR7)
 
-**Given** an earlier follow-up still unanswered
-**When** the next one is created
-**Then** the earlier one becomes "not answered" and appears that way in the Review Queue (FR-41, FR-37)
+**Given** a follow-up check-in
+**When** its closing window passes or the next one is created
+**Then** it becomes "not answered" and appears that way in the Review Queue (FR-41, FR-37)
 
-**Given** Staff cancel a schedule
-**When** they confirm naming it
-**Then** no further check-ins are created and created but unanswered ones are withdrawn, while answered ones are kept (UX-DR26)
+**Given** a schedule is cancelled by Staff, the episode leaves Continuity or is closed, or the patient is removed
+**When** that happens
+**Then** no further check-ins are created, unanswered ones are withdrawn and answered ones kept; this story extends `episode_closing_cleanup` and `patient_removal_cleanup` accordingly, and cancelling by Staff asks for confirmation naming the schedule (UX-DR26, AR26)
 
 ### Story 9.3: The patient answers a follow-up check-in
 
@@ -2115,15 +2234,16 @@ So that my doctor still knows how I am doing.
 
 **Given** a follow-up check-in is open
 **When** the patient follows the link in the notification email, signing in first if needed, or opens Check-in
-**Then** they land on that check-in, which runs the same one-question-per-screen flow as the daily check-in using the clinic's follow-up questions (how they feel, medicines taken, diet issues, from Story 1.5's seed or the Doctor's edits in Story 6.5), with a review screen and Send (FR-42, UX-DR18)
+**Then** they land on that check-in, which runs the same flow as Story 6.2 using the clinic's follow-up questions (how they feel, medicines taken, diet issues, from Story 1.6's seed or the Doctor's edits in Story 6.6), with a review screen and Send (FR-42, UX-DR18)
+**And** if the linked check-in has closed, they see "This check-in has closed." and the date of the next one
 
 **Given** the patient sends the answers
 **When** `submit_check_in` records them
 **Then** the screen says "Received. Your doctor reviews check-ins each day." with the clinic phone and the emergency line, the check-in enters the Review Queue, and the flag function evaluates it with the clinic's rules, never showing a flag to the patient (FR-42, FR-37, FR-38, UX-DR22, BR-06)
 
 **Given** no follow-up is open
-**When** the patient opens Check-in
-**Then** they see the next scheduled date in their local time and no way to start one themselves (BR-03, UX-DR21)
+**When** the patient opens Check-in or Home
+**Then** they see the next scheduled date in their local time from `my_next_follow_up()`, or "Your clinic will tell you when your next check-in is." when none is scheduled, and no way to start one themselves; in Continuity the Home today card shows the same (BR-03, FR-12, UX-DR21)
 
 **Given** a patient whose sign-in link has expired
 **When** they request a new one
@@ -2139,11 +2259,11 @@ So that care that happened outside the app is still on the record.
 
 **Given** the migrations
 **When** this story is applied
-**Then** a `consultations` table exists, owned by the `continuity` module, with `clinic_id`, the episode, date and time, channel (WhatsApp call, WhatsApp video, phone, video or other), the doctor who gave it, a summary and an optional link to a consultation request (left empty here and used by the next story), with row-level security and pgTAP tests proving Staff write, a Patient reads nothing and Clinic X cannot read Clinic Y's (AR3, AR8, AR18, FR-4, FR-5)
+**Then** a `consultations` table exists, owned by the `continuity` module, with `clinic_id`, the episode, date and time, channel (WhatsApp call, WhatsApp video, phone, video or other), the doctor who gave it and a summary, with row-level security and pgTAP tests proving Staff write, a Patient reads nothing and Clinic X cannot read Clinic Y's (AR3, AR8, AR18, FR-4, FR-5)
 
 **Given** the After tab
 **When** a Doctor or Coordinator logs a consultation
-**Then** date, channel, the doctor who gave it and a summary are required, and it appears in the episode history in date order (FR-43)
+**Then** date, channel, the doctor who gave it (an active Doctor of the clinic) and a summary are required, and it appears in the episode history in date order (FR-43)
 
 ### Story 9.5: The patient requests an extra consultation
 
@@ -2156,43 +2276,47 @@ So that I can get help without searching for the right WhatsApp chat.
 **Given** the migrations
 **When** this story is applied
 **Then** a `consultation_requests` table exists, owned by the `continuity` module, with `clinic_id`, the episode, requested time, preferred window with the patient's zone, reason, status (requested, approved, declined, cancelled or done), confirmed time, who handled it and the linked consultation, with row-level security and pgTAP tests (AR3, AR8, AR18)
-**And** patients create requests only through `request_consultation(window, reason)`, which uses the caller's open episode and always sets status requested with no handler, and cancel only through `cancel_my_request(request)`; they have no direct insert or update, proven by pgTAP (FR-44, FR-5, AR14)
+**And** patients create requests only through `request_consultation(window, reason, idempotency_key)`, which uses the caller's open episode, requires it to be in Continuity and the window to start in the future, and always sets status requested with no handler; they cancel only through `cancel_my_request(request)`; they have no direct insert or update, proven by pgTAP (FR-44, FR-5, AR14, AR7)
 
-**Given** the patient's Home or Plan
+**Given** the patient's Home or Plan in Continuity
 **When** they tap Request a consultation
 **Then** they choose a preferred day and time window, give a reason of up to 1,000 characters and send it, the request shows "Waiting for the clinic", and the screen states it is not for emergencies with the clinic phone and the emergency line (FR-44, UX-DR22, BR-06)
 **And** the endpoint is rate limited (AR21)
 
 **Given** a new request
 **When** it is saved
-**Then** a trigger raises a Coordinator alert keyed to that request, so every request raises its own alert, shown on Today with the patient name and time (FR-9, FR-44, AR12)
+**Then** a trigger raises a Coordinator alert keyed to that request, shown on Today with the patient name and time (FR-9, FR-44, AR12)
 
 **Given** Staff open the request
-**When** they approve it with a confirmed time, entered in the patient's time zone with the clinic time shown, or decline it with a short reason
-**Then** the change goes through `decide_request(request, expected_status, decision)`, so a second decision on a request already decided is refused with `conflict`, the alert resolves, and the patient is notified with no health content and sees "Approved for Thursday 19 Nov, 16:00 your time" or "Declined: <reason>" (FR-44, UX-DR20, AR7)
+**When** they approve it with a confirmed time, entered in the patient's zone with the clinic time shown, or decline it with a short reason
+**Then** `decide_request(request, expected_status, decision)` refuses a decision on a request already decided with `conflict`, resolves the alert, and notifies the patient with no health content, who sees "Approved for Thursday 19 Nov, 16:00 your time" or "Declined: <reason>" (FR-44, UX-DR20, AR7)
+
+**Given** the patient cancels a request
+**When** it was requested or approved
+**Then** it becomes cancelled, the alert resolves, and if it was approved the coordinators are notified so no one calls (FR-44)
 
 **Given** the consultation takes place
 **When** Staff log it
-**Then** the request is marked done and linked to the consultation, the patient sees "Done", and a patient sees only their own requests (FR-43, FR-44, FR-5)
+**Then** only an approved request not yet done can be linked to it and marked done, the patient sees "Done", and a patient sees only their own requests (FR-43, FR-44, FR-5)
 
 ### Story 9.6: Walk the follow-up journey and the whole product
 
 As a product owner,
-I want to walk Anna's follow-up from the scheduled check-in to the logged consultation, and then the whole journey from enquiry to follow-up,
+I want to walk Anna's follow-up from the scheduled check-in to the logged consultation, and then the whole journey from enquiry to follow-up on the hosted build,
 So that the prototype's acceptance criteria are proven end to end.
 
 **Acceptance Criteria:**
 
 **Given** a clean demo database
 **When** the end-to-end test for UJ-4 runs, with the hourly job and sender run on demand
-**Then** a coordinator schedules a follow-up, the job opens the check-in, the patient follows the email link, signs in, answers and sends, requests an extra consultation, the coordinator approves it, and after the call the consultation is logged and the request marked done (UJ-4, FR-40 to FR-44)
+**Then** a coordinator logs departure assistance, moves the episode to Continuity, schedules a follow-up, the job opens the check-in, the patient follows the email link, signs in, answers and sends, requests an extra consultation, the coordinator approves it, and after the call the consultation is logged and the request marked done (UJ-4, FR-40 to FR-44)
 **And** the same run covers a patient in a different time zone across a daylight-saving change, and an expired sign-in link replaced by a new one (UJ-4, FR-2, FR-47)
 
 **Given** the run
 **When** it completes
 **Then** the isolation suite passes across all nine epics with no object lacking a test, the automated accessibility check passes on every patient route, and the end-to-end suite runs in Chromium, Firefox and WebKit (FR-4, FR-5, FR-6, AR18, NFR8, BRD NFR-12)
 
-**Given** the combined demo script in `docs/demo/full-journey.md`
-**When** Ravi follows it on a phone and a laptop from enquiry to follow-up
-**Then** every step works as written, any step that does not is recorded as a defect, and the prototype's acceptance is checked: the full demo journey works end to end and isolation is proven by tests (brief, SM-1, SM-2)
+**Given** the hosted clinic deployment, reset with `seed:reset-demo`
+**When** Ravi follows the combined demo script in `docs/demo/full-journey.md` on a phone and a laptop, walking all six journeys
+**Then** every step works as written, any step that does not is recorded as a defect, and the prototype's acceptance is checked: the full demo journey works end to end on a deployed build and isolation is proven by tests (brief, SM-1, SM-2)
 

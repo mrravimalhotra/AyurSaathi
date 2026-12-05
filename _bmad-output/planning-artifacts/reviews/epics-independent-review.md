@@ -94,3 +94,49 @@ Date 2026-11-14. Reviewed: `_bmad-output/planning-artifacts/epics.md` (9 epics, 
 
 ## Full findings
 The complete lens outputs (A1 to A46 and every edge-case item, with location, trigger, fix and consequence) are preserved in the session record and reproduced in the themes above by reference. Each will be addressed or explicitly rejected in the fix pass, with the outcome logged.
+
+---
+
+# Confirmation round and resolution (2026-12-05)
+
+Both lenses were re-run on the revised epics (73 stories). The adversarial lens judged themes T2, T4, T6, T7, T9, T10, T11, T12 and T13 resolved and T1, T3, T5, T8, T14, T15 and T16 partly resolved, and raised 28 new findings (N1 to N28). The edge-case lens raised about 90 new items. All were applied on autopilot at the owner's request ("create all epics and stories in auto pilot"); the epics now have **81 stories**. Decisions taken without the owner are recorded in the PRD addendum and tagged `[ASSUMPTION]` in the stories.
+
+## How the new findings were resolved
+| Finding | Resolution |
+|---|---|
+| N1 invite code brute force | 3.7: code checked only with the email; lock after 5 wrong codes; rate limits |
+| N2 sign-in links through the outbox and scanners | 3.8: links and codes created and sent by `lib/privileged`, never the outbox; link page with a button; "sign-in" removed from email types (3.3) |
+| N3 policy recursion; patient profile missing | 1.7: active-profile check is a definer helper; 3.7 creates the patient's profile on redemption; pgTAP for a fresh patient |
+| N4 no way to close a visit | New 2.7 Close a finished visit; `episode_closing_cleanup` extended by later epics |
+| N5 today card content unowned | 3.10 placeholders; 4.4, 5.7, 6.2 and 9.3 fill the card |
+| N6 forward dependencies | 1.9 renames only shell labels (2.1 and 3.10 test phase names); 1.7 uses fixture accounts from 1.3; 2.3 enables `pg_cron`; 2.11 uses `patient_has_records`, extended per table |
+| N7 patients updating notifications | `mark_notification_read` only (3.1, 3.11) |
+| N8 upload into another patient's record | 7.1: patient callers forced to their own patient, open episode and Shared |
+| N9 note history leak | 5.1: `note_history` staff-only (Doctor, Admin); 8.3 `assessment_history` likewise |
+| N10 check-in zone contradiction | 6.1 and AD-9: daily in clinic zone, follow-up in patient zone |
+| N11 health answers left on device | 6.2: session storage keyed to the user, cleared on sign-out or switch (3.11) |
+| N12 evaluation failure hidden | 6.3: status "rules could not be applied", shown as needs review (6.4) |
+| N13 patient uploads vs Staff-only | Patient uploads always Shared and locked (7.1, 7.5, 7.6, AD-8) |
+| N14 time display vs PRD | Display in the viewer's zone as the PRD says; airport-local entry (2.9, 4.1, UX) |
+| N15 patient cannot read next follow-up | `my_next_follow_up()` (9.2) |
+| N16 not-answered items never leave the queue | Mark reviewed accepts them (6.5); follow-ups close after 7 days (9.2) |
+| N17 lint blocks read RPCs | 1.2: read-only allowlist from `modules/*/queries.ts` |
+| N18 storage clean-up path | Hourly via signed route in `lib/privileged`; AD-4 scope amended |
+| N19 quotation un-accept crosses modules | `accept_quotation` and `unaccept_quotation` with relink or unlink in one transaction (8.2, 8.4) |
+| N20 role navigation | 1.8 defines each role's bar; Review and Plans read-only for others; Clinical rules read-only for Admin (6.6) |
+| N21 removal leaves access on | `patient_removal_cleanup` extended in 3.9, 6.1, 9.2; restore added (2.11) |
+| N22 patient flight conflict | `set_own_flight(..., expected_version)` (4.1) |
+| N23 oversized stories | Split 1.4/1.5, 1.14/1.15, 1.16/1.17, 3.10/3.11, 5.3/5.4, 6.1/6.2 |
+| N24 untestable criteria | Lighthouse "Slow 4G" with 3 s (1.8); numeric rate limits (3.5); last activity defined (2.1); flag-rule schema (1.6); cloud probes for latency (1.12) |
+| N25 UJ-5 and edge journeys not walked | New 7.8 returning patient; rule edit in 6.7; draft and duplicate in 4.7; hosted build in 9.6 |
+| N26 rate-limit data retention | Hashed keys, 24-hour purge, definer write (3.5) |
+| N27 refund undefined | Totals are received minus refunds per currency (8.5); PRD addendum |
+| N28 intake dates at home | Clinic zone in Arrival and Care, patient zone in Continuity; night slot until 04:00 (5.8) |
+| Edge-case items | Applied across 2.x (closing, removal, restore, unique email among active), 3.x (claim lease, scheduled time, skipped status, one Sent invite, redemption state, retry reuse, staff-patient email clash), 4.x (plausible dates, flight removal, one pickup, stays in UTC with open-ended non-overlap, Now/Next, zone of "today", landed phases and idempotency), 5.x (medicine dates, start-day and future changes, live medicine lines, copy from snapshot, republish after unpublish, empty plan, one record per planned item), 6.x (late Care entry, closing time, offline after close), 7.x (start and finish upload, pending excluded, safe clean-up, patient hiding column, photo cleared), 8.x (accept lock, lapsed only when sent, document same patient, programme versions and history, active doctor), 9.x (first date, past times, missed dates skipped, edits apply forward, closing window, cancel approved request, link only approved) |
+
+## Not taken, with reasons
+| Item | Reason |
+|---|---|
+| Merge duplicate patients | Remove and restore (2.11) and the duplicate check (2.4) cover the prototype; merging is a later feature |
+| Ask for consent again mid-visit when wording changes | Asked at the next visit (2.8); mid-visit re-consent waits on the legal review |
+| Log a lead with no email | The BRD lead list (FR-ENQ-04) is out of scope; recorded as a known limit in Epic 8 |

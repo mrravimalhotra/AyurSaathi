@@ -36,3 +36,12 @@ Deployment per clinic: one Supabase project and one Vercel deployment per clinic
 - Admin reads all clinical records, including Staff-only notes and assessments, per the PRD role table.
 - Patient invite link and code are valid for 7 days; ordinary sign-in links and codes stay at one hour.
 - Patients read shared notes, shared assessment outcomes and medicine changes in a "From your doctor" section on Plan.
+
+## Decisions taken on autopilot during the confirmation review (2026-12-05, owner delegated)
+- Payments may also record a refund (kind "refund"); totals show money received minus refunds per currency. Extends FR-24.
+- Time display follows the PRD: every viewer sees their own zone with the clinic's city time in brackets; a flight arrival time is entered as the airport's local time (FR-25, FR-28).
+- Documents a patient uploads are always Shared (FR-18 unchanged: Staff-only always means hidden from the patient).
+- An invite code is checked together with the invited email and locks after 5 wrong attempts.
+- Daily check-ins open at 06:00 clinic time and close at the end of the clinic day; an episode entering Care after 18:00 starts the next day. Follow-ups close after 7 days.
+- An episode is closed by an explicit "Close visit" action, or when a new episode starts; a new episode can start only when the previous visit is in Continuity or closed.
+- Rate limits: 5 link requests per email and 100 per network address in 15 minutes.
